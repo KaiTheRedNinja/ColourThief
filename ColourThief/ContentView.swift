@@ -5,6 +5,7 @@ import PhotosUI
 struct ContentView: View {
     @State var pickerItem: PhotosPickerItem?
     @State var selectedImage: UIImage?
+    @State var clusters: [ColorCluster] = []
 
     var body: some View {
         VStack {
@@ -20,7 +21,7 @@ struct ContentView: View {
                             }
                             selectedImage = image
                             let start1Date = Date.now
-                            let pixels = extractPixels(image: image)
+                            let pixels = extractPixels(maxResolution: .init(width: 500, height: 500), image: image)
                             let end1Date = Date.now
                             print("\(pixels?.count ?? -1) pixels extracted in \(end1Date.timeIntervalSince(start1Date))s")
 
@@ -30,9 +31,11 @@ struct ContentView: View {
                             }
 
                             let start2Date = Date.now
-                            let clusters = kmeans(pixels: pixels.map { rgbToLab($0) }, k: 10)
+                            let labPixels = pixels.map { rgbToLab($0) }
+                            let clusters = kmeans(pixels: labPixels, k: 10)
                             let end2Date = Date.now
                             print("\(clusters.count) clusters formed in \(end2Date.timeIntervalSince(start2Date))s")
+                            self.clusters = clusters
                         } catch {
                             print("Could not load transferrable")
                         }
@@ -44,6 +47,16 @@ struct ContentView: View {
                     .resizable()
                     .scaledToFit()
             }
+
+            VStack {
+                ForEach(clusters.enumerated(), id: \.offset) { (_, cluster) in
+                    let rgb = labToRGB(cluster.center)
+                    Color(red: rgb.r, green: rgb.b, blue: rgb.b)
+                        .overlay {
+                            Text("\(cluster.pixels.count)")
+                        }
+                }
+            }
         }
     }
 
@@ -51,8 +64,21 @@ struct ContentView: View {
 
     }
 
-    func extractPixels(image: UIImage) -> [Pixel]? {
-        guard let cgImage = image.cgImage,
+    func extractPixels(maxResolution: CGSize? = nil, image: UIImage) -> [Pixel]? {
+        var processedImage = image
+        if let maxResolution {
+            let factor = min(maxResolution.width / image.size.width, maxResolution.height / image.size.height, 1)
+            let size = CGSize(
+                width: image.size.width * factor,
+                height: image.size.height * factor
+            )
+            // downscale the image
+            processedImage = UIGraphicsImageRenderer(size: size).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+        }
+
+        guard let cgImage = processedImage.cgImage,
               let data = cgImage.dataProvider?.data, // NOTE: this is CFData, not Data
               let bytes = CFDataGetBytePtr(data)
                 else {
@@ -153,6 +179,50 @@ struct ContentView: View {
         )
     }
 
+    func labToRGB(_ lab: Lab) -> Pixel {
+        let fy = (lab.l + 16.0) / 116.0
+        let fx = lab.a / 500.0 + fy
+        let fz = fy - lab.b / 200.0
+
+        func inverseTransform(_ value: CGFloat) -> CGFloat {
+            let cube = value * value * value
+
+            if cube > 0.008856451679 {
+                return cube
+            }
+
+            return (value - 16.0 / 116.0) / 7.787037
+        }
+
+        let x = 0.95047 * inverseTransform(fx)
+        let y = inverseTransform(fy)
+        let z = 1.08883 * inverseTransform(fz)
+
+        // XYZ to linear RGB
+        let r = x * 3.2404542 + y * -1.5371385 + z * -0.4985314
+        let g = x * -0.9692660 + y * 1.8760108 + z * 0.0415560
+        let b = x * 0.0556434 + y * -0.2040259 + z * 1.0572252
+
+        // Linear RGB to sRGB
+        func gammaCorrect(_ value: CGFloat) -> CGFloat {
+            if value <= 0.0031308 {
+                return 12.92 * value
+            }
+
+            return 1.055 * pow(value, 1.0 / 2.4) - 0.055
+        }
+
+        func clamp(_ value: CGFloat) -> CGFloat {
+            min(max(value, 0.0), 1.0)
+        }
+
+        return Pixel(
+            r: clamp(gammaCorrect(r)),
+            g: clamp(gammaCorrect(g)),
+            b: clamp(gammaCorrect(b))
+        )
+    }
+
     // group pixels into clusters using kmeans
     // kmeans is a ML method that groups data into related groups, im not sure if its meant to be used in this way
     // but i'm going to try anyway.
@@ -177,12 +247,13 @@ struct ContentView: View {
         // in each iteration...
         for iteration in 0..<maxIterations {
             print("Iteration \(iteration)")
-            var changed: Bool = false
+            var changed: Int = 0
 
             // keep track of the average colour of the cluster, and the number of items in the cluster
             var averageColors = Array(repeating: (l: CGFloat.zero, a: CGFloat.zero, b: CGFloat.zero, num: 0), count: clusterCount)
 
             // add each pixel to its closest cluster. If the closest cluster has changed, mark it
+            print("Adding pixels...")
             for (index, pixel) in pixels.enumerated() {
                 var bestClusterIndex = -1 // we will eventually assign one so we just use -1 as a placeholder
                 var bestDist = CGFloat.infinity
@@ -198,7 +269,7 @@ struct ContentView: View {
                 // update the assignments
                 if assignments[index] != bestClusterIndex {
                     assignments[index] = bestClusterIndex
-                    changed = true
+                    changed += 1
                 }
 
                 // keep track of averages
@@ -208,6 +279,7 @@ struct ContentView: View {
                 averageColors[bestClusterIndex].num += 1
             }
 
+            print("Updating centers...")
             // update the center of each cluster
             for index in 0..<clusterCount {
                 let numOfPixels = averageColors[index].num
@@ -215,22 +287,26 @@ struct ContentView: View {
 
                 centers[index] = Lab(
                     l: averageColors[index].l / CGFloat(numOfPixels),
-                    a: averageColors[index].l / CGFloat(numOfPixels),
-                    b: averageColors[index].l / CGFloat(numOfPixels)
+                    a: averageColors[index].a / CGFloat(numOfPixels),
+                    b: averageColors[index].b / CGFloat(numOfPixels)
                 )
             }
 
-            if !changed {
-                // groups have stabalised, quit
+            print("\(changed) / \(pixels.count) changed - \(100 * CGFloat(changed) / CGFloat(pixels.count))%")
+            if CGFloat(changed) / CGFloat(pixels.count) <= 0.02 { // less than 2% changed
+                // groups have pretty much stabalised, quit
                 break
             }
         }
+
+        print("Exited iterations")
 
         // add each pixel to its assigned cluster
         var clusters = centers.map {
             ColorCluster(center: $0, pixels: [])
         }
 
+        print("Building clusters")
         for (index, pixel) in pixels.enumerated() {
             let clusterIndex = assignments[index]
 
@@ -239,7 +315,7 @@ struct ContentView: View {
                 continue
             }
 
-            clusters[index].pixels.append(pixel)
+            clusters[clusterIndex].pixels.append(pixel)
         }
 
         // filter out empty
