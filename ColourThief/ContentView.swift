@@ -32,10 +32,14 @@ struct ContentView: View {
 
                             let start2Date = Date.now
                             let labPixels = pixels.map { rgbToLab($0) }
-                            let clusters = kmeans(pixels: labPixels, k: 10)
+                            let clusters = kmeans(pixels: labPixels, k: 5)
                             let end2Date = Date.now
                             print("\(clusters.count) clusters formed in \(end2Date.timeIntervalSince(start2Date))s")
                             self.clusters = clusters
+
+                            for cluster in clusters {
+                                print(cluster.center.l, cluster.center.a, cluster.center.b, separator: ",")
+                            }
                         } catch {
                             print("Could not load transferrable")
                         }
