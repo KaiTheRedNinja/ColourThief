@@ -21,14 +21,16 @@ struct ContentView: View {
                             }
                             selectedImage = image
                             let start1Date = Date.now
-                            let pixels = extractPixels(maxResolution: .init(width: 500, height: 500), image: image)
+                            let rawResults = extractPixels(maxResolution: .init(width: 500, height: 500), image: image)
                             let end1Date = Date.now
-                            print("\(pixels?.count ?? -1) pixels extracted in \(end1Date.timeIntervalSince(start1Date))s")
+                            print("\(rawResults?.1.count ?? -1) pixels extracted in \(end1Date.timeIntervalSince(start1Date))s")
 
-                            guard let pixels else {
+                            guard let (size, pixels) = rawResults else {
                                 print("Could not get pixels")
                                 return
                             }
+
+                            print("\(size) pixels")
 
                             let start2Date = Date.now
                             let labPixels = pixels.map { rgbToLab($0) }

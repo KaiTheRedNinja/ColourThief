@@ -35,18 +35,16 @@ struct ColorCluster {
     var pixels: [Lab]
 }
 
-func extractPixels(maxResolution: CGSize? = nil, image: UIImage) -> [Pixel]? {
-    var processedImage = image
-    if let maxResolution {
-        let factor = min(maxResolution.width / image.size.width, maxResolution.height / image.size.height, 1)
-        let size = CGSize(
-            width: image.size.width * factor,
-            height: image.size.height * factor
-        )
-        // downscale the image
-        processedImage = UIGraphicsImageRenderer(size: size).image { _ in
-            image.draw(in: CGRect(origin: .zero, size: size))
-        }
+func extractPixels(maxResolution: CGSize? = nil, image: UIImage) -> (CGSize, [Pixel])? {
+    let resolution = maxResolution ?? image.size
+    let factor = min(resolution.width / image.size.width, resolution.height / image.size.height, 1)
+    let size = CGSize(
+        width: image.size.width * factor,
+        height: image.size.height * factor
+    )
+    // downscale the image
+    let processedImage = UIGraphicsImageRenderer(size: size).image { _ in
+        image.draw(in: CGRect(origin: .zero, size: size))
     }
 
     guard let cgImage = processedImage.cgImage,
@@ -78,7 +76,7 @@ func extractPixels(maxResolution: CGSize? = nil, image: UIImage) -> [Pixel]? {
             ))
         }
     }
-    return pixels
+    return (size, pixels)
 }
 
 func rgbToHsv(rgb: (r: CGFloat, g: CGFloat, b: CGFloat)) -> (h: CGFloat, s: CGFloat, v: CGFloat) {
