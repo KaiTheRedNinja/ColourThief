@@ -7,7 +7,7 @@ Steal colours to fill in your own photos!
 3. Fill in all of the colours of your picture!
 
 ## Todo list
-- [ ] Open picture in the app
+- [x] Open picture in the app
 - [ ] Downscale the image to something manageable?
 - [ ] Get the top N colours (possibly a range of colours? Probably using HSR)
 - [ ] Split the image into each colour so we can render them on top of each other
