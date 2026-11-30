@@ -19,7 +19,10 @@ struct ContentView: View {
                                 return
                             }
                             selectedImage = image
-                            checkPixels(image: image)
+                            let startDate = Date.now
+                            let pixels = extractPixels(image: image)
+                            let endDate = Date.now
+                            print("\(pixels?.count ?? -1) pixels extracted in \(endDate.timeIntervalSince(startDate))s")
                         } catch {
                             print("Could not load transferrable")
                         }
@@ -74,6 +77,39 @@ struct ContentView: View {
         }
     }
 
+    func extractPixels(image: UIImage) -> [Pixel]? {
+        guard let cgImage = image.cgImage,
+              let data = cgImage.dataProvider?.data, // NOTE: this is CFData, not Data
+              let bytes = CFDataGetBytePtr(data)
+                else {
+            print("Could not get CG image or data or bytes from image")
+            return nil
+        }
+        guard cgImage.colorSpace?.model == .rgb else {
+            print("Image is not in RGB")
+            return nil
+        }
+
+        var pixels: [Pixel] = []
+        pixels.reserveCapacity(cgImage.height * cgImage.width)
+
+        let bytesPerPixel = cgImage.bitsPerPixel / cgImage.bitsPerComponent
+        for y in 0 ..< cgImage.height {
+            for x in 0 ..< cgImage.width {
+                let offset = (y * cgImage.bytesPerRow) + (x * bytesPerPixel)
+                let components = (r: bytes[offset], g: bytes[offset + 1], b: bytes[offset + 2])
+
+                // convert the RGB values from 0...255 to 0...1
+                pixels.append(.init(
+                    r: CGFloat(components.r) / 255,
+                    g: CGFloat(components.g) / 255,
+                    b: CGFloat(components.b) / 255
+                ))
+            }
+        }
+        return pixels
+    }
+
     func rgbToHsv(rgb: (r: CGFloat, g: CGFloat, b: CGFloat)) -> (h: CGFloat, s: CGFloat, v: CGFloat) {
         // from https://gist.github.com/shaps80/e955bd97088e10c40b89c483f7e5b526
         let r = rgb.r
@@ -106,4 +142,52 @@ struct ContentView: View {
 
         return (H, Sv, V)
     }
+
+    func rgbToLab(_ pixel: Pixel) -> Lab {
+        func linearize(_ value: CGFloat) -> CGFloat {
+            if value <= 0.04045 {
+                return value / 12.92
+            }
+
+            return pow((value + 0.055) / 1.055, 2.4)
+        }
+
+        let r = linearize(pixel.r)
+        let g = linearize(pixel.g)
+        let b = linearize(pixel.b)
+
+        let x = (r * 0.4124564 + g * 0.3575761 + b * 0.1804375) / 0.95047
+        let y = (r * 0.2126729 + g * 0.7151522 + b * 0.0721750)
+        let z = (r * 0.0193339 + g * 0.1191920 + b * 0.9503041) / 1.08883
+
+        func transform(_ value: CGFloat) -> CGFloat {
+            if value > 0.008856451679 {
+                return pow(value, 1.0 / 3.0)
+            }
+
+            return 7.787037 * value + 16.0 / 116.0
+        }
+
+        let fx = transform(x)
+        let fy = transform(y)
+        let fz = transform(z)
+
+        return Lab(
+            l: 116.0 * fy - 16.0,
+            a: 500.0 * (fx - fy),
+            b: 200.0 * (fy - fz)
+        )
+    }
+}
+
+struct Pixel {
+    let r: CGFloat
+    let g: CGFloat
+    let b: CGFloat
+}
+
+struct Lab {
+    let l: CGFloat
+    let a: CGFloat
+    let b: CGFloat
 }
