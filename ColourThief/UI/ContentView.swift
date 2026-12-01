@@ -25,7 +25,7 @@ struct ContentView: View {
                                 print("No data found, or image could not be loaded")
                                 return
                             }
-                            let image = downscaleImage(maxResolution: .init(width: 500, height: 500), image: rawImage)
+                            let image = downscaleImage(maxResolution: .init(width: 50, height: 50), image: rawImage)
                             selectedImage = image
 
                             timeTracker.start()
@@ -39,7 +39,7 @@ struct ContentView: View {
 
                             timeTracker.start()
                             let labPixels = pixels.map { rgbToLab($0) }
-                            let dbscan = DBScan(epsilon: 8.0, minPoints: 5)
+                            let dbscan = DBScan(epsilon: 1.5, minPoints: 20)
                             let (clusters, assignments) = dbscan.cluster(pixels: labPixels)
                             self.clusters = clusters
                             timeTracker.end(name: "\(clusters.count) clusters formed", log: true)
@@ -88,11 +88,23 @@ struct ContentView: View {
                 ForEach(clusters.enumerated(), id: \.offset) { (index, cluster) in
                     let rgb = labToRGB(cluster.center)
                     Color(red: rgb.r, green: rgb.b, blue: rgb.b)
+                        .grayscale(shown[index] ? 0 : 1)
+                        .opacity(shown[index] ? 1 : 0.2)
                         .overlay {
                             Text("\(cluster.count)")
                         }
                         .onTapGesture {
                             shown[index].toggle()
+                        }
+                        .onTapGesture(count: 2) {
+                            if shown.count(where: { $0 }) == 1, shown[index] == true {
+                                // turn all on
+                                shown = .init(repeating: true, count: shown.count)
+                            } else {
+                                // turn all off but this one
+                                shown = .init(repeating: false, count: shown.count)
+                                shown[index] = true
+                            }
                         }
                 }
             }

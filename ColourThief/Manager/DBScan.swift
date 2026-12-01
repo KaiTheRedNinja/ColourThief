@@ -28,8 +28,12 @@ struct DBScan: ClusteringAlgorithm {
             grid[cell, default: []].append(index)
         }
 
+        var tracker = TimeTracker()
+
+//        var neighbourTracker = TimeTracker()
         // find neighbouring pixels, first by using LabCell then looking at individual distances
         func neighbours(ofIndex pixelIndex: Int) -> [Int] {
+//            neighbourTracker.start()
             let pixel = pixels[pixelIndex]
             let cell = makeCell(forLab: pixel)
 
@@ -58,6 +62,8 @@ struct DBScan: ClusteringAlgorithm {
                 }
             }}}
 
+//            neighbourTracker.end(name: "Neighbours")
+
             return results
         }
 
@@ -66,7 +72,12 @@ struct DBScan: ClusteringAlgorithm {
         var clusterCount: Int = 0
 
         // for each pixel...
+        tracker.start()
         for pixelIndex in 0..<count {
+//            if pixelIndex%100 == 0 {
+                print("Pixel \(pixelIndex) / \(count) - \(100 * CGFloat(pixelIndex) / CGFloat(count))%")
+//            }
+
             // make sure it isnt already processed
             guard assignments[pixelIndex] == -2 else { continue }
 
@@ -91,16 +102,16 @@ struct DBScan: ClusteringAlgorithm {
             var cursor = 0 // instead of deleting from the queue, we just move the cursor up
 
             while cursor < queue.count {
-                let pixelIndex = queue[pixelIndex]
+                let queuePixelIndex = queue[cursor]
                 defer { cursor += 1 }
 
-                let assignment = assignments[pixelIndex]
+                let assignment = assignments[queuePixelIndex]
 
                 // point must be unassigned
                 guard assignment == -2 else {
                     if assignment == -1 {
                         // border point, we add but then continue, since border points cannot add to the cluster
-                        assignments[pixelIndex] = currentClusterIndex
+                        assignments[queuePixelIndex] = currentClusterIndex
                     }
 
                     // already assigned, ignore
@@ -108,8 +119,8 @@ struct DBScan: ClusteringAlgorithm {
                 }
 
                 // assign the point, add its neighbours to queue
-                assignments[pixelIndex] = currentClusterIndex
-                let leafNeighbours = neighbours(ofIndex: pixelIndex)
+                assignments[queuePixelIndex] = currentClusterIndex
+                let leafNeighbours = neighbours(ofIndex: queuePixelIndex)
                 guard leafNeighbours.count > minPoints else { continue } // point must be able to contribute
                 for leafNeighbour in leafNeighbours where queued.insert(leafNeighbour).inserted {
                     // add to queue if not already in
@@ -117,7 +128,9 @@ struct DBScan: ClusteringAlgorithm {
                 }
             }
         }
+        tracker.end(name: "Assigning points to clusters")
 
+        tracker.start()
         // create a backup cluster if no clusters were formed (e.g. too many different colours)
         if clusterCount == 0 {
             print("Huh somehow we don't have any clusters????")
@@ -134,34 +147,43 @@ struct DBScan: ClusteringAlgorithm {
         }
 
         // create actual blank clusters, one per cluster index
-        var clusters = (0..<clusterCount).map { _ in
-            ColorCluster(center: .init(l: 0, a: 0, b: 0), count: 0)
-        }
+        var clusters: [ColorCluster] = []
 
         // add pixels that belong to clusters
-        var workingCenters = Array(repeating: (l: CGFloat.zero, a: CGFloat.zero, b: CGFloat.zero, num: 0), count: clusterCount)
-        for (pixelIndex, pixel) in pixels.enumerated() {
-            let clusterIndex = assignments[pixelIndex]
-            if clusterIndex >= 0 {
-                clusters[clusterIndex].count += 1
-                workingCenters[clusterIndex].l += pixel.l
-                workingCenters[clusterIndex].a += pixel.a
-                workingCenters[clusterIndex].b += pixel.b
-                workingCenters[clusterIndex].num += 1
+        func calculateCenters() {
+            clusters = (0..<clusterCount).map { _ in
+                ColorCluster(center: .init(l: 0, a: 0, b: 0), count: 0)
+            }
+            var workingCenters = Array(repeating: (l: CGFloat.zero, a: CGFloat.zero, b: CGFloat.zero, num: 0), count: clusterCount)
+            for (pixelIndex, pixel) in pixels.enumerated() {
+                let clusterIndex = assignments[pixelIndex]
+                if clusterIndex >= 0 {
+                    clusters[clusterIndex].count += 1
+                    workingCenters[clusterIndex].l += pixel.l
+                    workingCenters[clusterIndex].a += pixel.a
+                    workingCenters[clusterIndex].b += pixel.b
+                    workingCenters[clusterIndex].num += 1
+                }
+            }
+
+            // calculate centers of clusters
+            for clusterIndex in 0..<clusterCount {
+                let workingCenter = workingCenters[clusterIndex]
+                clusters[clusterIndex] = ColorCluster(
+                    center: Lab(
+                        l: workingCenter.l / CGFloat(workingCenter.num),
+                        a: workingCenter.a / CGFloat(workingCenter.num),
+                        b: workingCenter.b / CGFloat(workingCenter.num)
+                    ),
+                    count: workingCenter.num
+                )
             }
         }
-
-        // calculate centers of clusters
-        for clusterIndex in 0..<clusterCount {
-            let workingCenter = workingCenters[clusterIndex]
-            clusters[clusterIndex].center = Lab(
-                l: workingCenter.l / CGFloat(workingCenter.num),
-                a: workingCenter.a / CGFloat(workingCenter.num),
-                b: workingCenter.b / CGFloat(workingCenter.num)
-            )
-        }
+        calculateCenters()
+        tracker.end(name: "Creating clusters and centers")
 
         // assign noise to its nearest cluster
+        tracker.start()
         for (pixelIndex, pixel) in pixels.enumerated() where assignments[pixelIndex] == -1 {
             var bestClusterIndex = -1 // we will eventually assign one so we just use -1 as a placeholder
             var bestDist = CGFloat.infinity
@@ -177,8 +199,12 @@ struct DBScan: ClusteringAlgorithm {
             assignments[pixelIndex] = bestClusterIndex
             clusters[bestClusterIndex].count += 1
         }
+        tracker.end(name: "Assigning noise to a cluster")
 
-        // OPTIONAL: recalculate centers after assigning noise. I'm not sure if we have to do this tho?
+        // recalculate centers after assigning noise. I'm not sure if we have to do this tho?
+        calculateCenters()
+
+        tracker.logAll()
 
         return (clusters, assignments)
     }
