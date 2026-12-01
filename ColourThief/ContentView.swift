@@ -9,8 +9,8 @@ struct ContentView: View {
 
     // images masked only for each cluster
     @State var images: [UIImage] = []
-
-    @State var currentImageIndex: Int = -1
+    // which images are shown and which are not
+    @State var shown: [Bool] = []
 
     var body: some View {
         VStack {
@@ -57,6 +57,7 @@ struct ContentView: View {
                                 }
                                 images.append(clusterImage)
                             }
+                            shown = .init(repeating: true, count: images.count)
                             timeTracker.end(name: "\(images.count) image masks created", log: true)
                         } catch {
                             print("Could not load transferrable")
@@ -64,16 +65,22 @@ struct ContentView: View {
                     }
                 }
 
-            let shownImage: UIImage? = if currentImageIndex == -1 {
-                selectedImage
-            } else if 0 <= currentImageIndex && currentImageIndex < images.count {
-                images[currentImageIndex]
-            } else { nil }
+            ZStack {
+                if let selectedImage {
+                    Image(uiImage: selectedImage)
+                        .resizable()
+                        .scaledToFit()
+                        .grayscale(1.0)
+                        .opacity(0.2)
+                }
 
-            if let shownImage {
-                Image(uiImage: shownImage)
-                    .resizable()
-                    .scaledToFit()
+                ForEach(shown.enumerated(), id: \.offset) { (index, shown) in
+                    if shown {
+                        Image(uiImage: images[index])
+                            .resizable()
+                            .scaledToFit()
+                    }
+                }
             }
 
             VStack {
@@ -84,11 +91,7 @@ struct ContentView: View {
                             Text("\(cluster.pixels.count)")
                         }
                         .onTapGesture {
-                            if currentImageIndex == index {
-                                currentImageIndex = -1
-                            } else {
-                                currentImageIndex = index
-                            }
+                            shown[index].toggle()
                         }
                 }
             }
