@@ -33,7 +33,7 @@ struct Lab {
 // LAB is the colour system that, according to a cursory search, is the best for colour perception
 struct ColorCluster {
     var center: Lab
-    var pixels: [Int] // the index of the pixels
+    var count: Int
 }
 
 func rgbToHsv(rgb: (r: CGFloat, g: CGFloat, b: CGFloat)) -> (h: CGFloat, s: CGFloat, v: CGFloat) {

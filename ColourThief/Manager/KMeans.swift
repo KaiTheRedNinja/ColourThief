@@ -92,7 +92,7 @@ struct KMeansClusteringAlgorithm: ClusteringAlgorithm {
 
         // add each pixel to its assigned cluster
         var clusters = centers.map {
-            ColorCluster(center: $0, pixels: [])
+            ColorCluster(center: $0, count: 0)
         }
 
         print("Building clusters")
@@ -104,10 +104,10 @@ struct KMeansClusteringAlgorithm: ClusteringAlgorithm {
                 continue
             }
 
-            clusters[clusterIndex].pixels.append(index)
+            clusters[clusterIndex].count += 1
         }
 
         // filter out empty
-        return (clusters.filter { !$0.pixels.isEmpty }, assignments)
+        return (clusters.filter { $0.count != 0 }, assignments)
     }
 }

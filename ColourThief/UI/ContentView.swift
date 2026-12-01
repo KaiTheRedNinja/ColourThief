@@ -89,7 +89,7 @@ struct ContentView: View {
                     let rgb = labToRGB(cluster.center)
                     Color(red: rgb.r, green: rgb.b, blue: rgb.b)
                         .overlay {
-                            Text("\(cluster.pixels.count)")
+                            Text("\(cluster.count)")
                         }
                         .onTapGesture {
                             shown[index].toggle()
