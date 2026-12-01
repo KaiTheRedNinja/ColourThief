@@ -18,6 +18,7 @@ struct Lab {
     let a: CGFloat
     let b: CGFloat
 
+    @inlinable
     func colorDistance(to other: Lab) -> CGFloat {
         let dl = self.l - other.l
         let da = self.a - other.a
@@ -190,7 +191,6 @@ func kmeans(
                     bestClusterIndex = clusterIndex
                 }
             }
-
             // update the assignments
             if assignments[index] != bestClusterIndex {
                 assignments[index] = bestClusterIndex

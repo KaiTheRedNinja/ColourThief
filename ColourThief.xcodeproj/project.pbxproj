@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		9372DA5830BDACD80098F2B4 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = 9372DA5730BDACD80098F2B4 /* README.md */; };
+		93C2329D30BEC262005CD568 /* OrderedCollections in Frameworks */ = {isa = PBXBuildFile; productRef = 93C2329C30BEC262005CD568 /* OrderedCollections */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -27,6 +28,7 @@
 		000000000000000130000000 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
+				93C2329D30BEC262005CD568 /* OrderedCollections in Frameworks */,
 			);
 		};
 /* End PBXFrameworksBuildPhase section */
@@ -66,6 +68,9 @@
 				000000000000000000000010 /* ColourThief */,
 			);
 			name = ColourThief;
+			packageProductDependencies = (
+				93C2329C30BEC262005CD568 /* OrderedCollections */,
+			);
 			productName = MyApp;
 			productReference = 000000000000000000000120 /* ColourThief.app */;
 			productType = "com.apple.product-type.application";
@@ -94,6 +99,9 @@
 			);
 			mainGroup = 000000000000000000000001;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				93C2329B30BEC262005CD568 /* XCRemoteSwiftPackageReference "swift-collections" */,
+			);
 			preferredProjectObjectVersion = 90;
 			productRefGroup = 000000000000000000000020 /* Products */;
 			projectDirPath = "";
@@ -356,6 +364,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		93C2329B30BEC262005CD568 /* XCRemoteSwiftPackageReference "swift-collections" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/apple/swift-collections.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.7.7;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		93C2329C30BEC262005CD568 /* OrderedCollections */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 93C2329B30BEC262005CD568 /* XCRemoteSwiftPackageReference "swift-collections" */;
+			productName = OrderedCollections;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 000000000000000000000000 /* Project object */;
 }
