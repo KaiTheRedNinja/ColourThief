@@ -32,12 +32,15 @@ struct Lab {
 // LAB is the colour system that, according to a cursory search, is the best for colour perception
 struct ColorCluster {
     var center: Lab
-    var pixels: [Lab]
+    var pixels: [Int] // the index of the pixels
 }
 
-func extractPixels(maxResolution: CGSize? = nil, image: UIImage) -> (CGSize, [Pixel])? {
-    let resolution = maxResolution ?? image.size
-    let factor = min(resolution.width / image.size.width, resolution.height / image.size.height, 1)
+func downscaleImage(maxResolution: CGSize, image: UIImage) -> UIImage {
+    let factor = min(
+        maxResolution.width / image.size.width,
+        maxResolution.height / image.size.height,
+        1
+    )
     let size = CGSize(
         width: image.size.width * factor,
         height: image.size.height * factor
@@ -46,8 +49,11 @@ func extractPixels(maxResolution: CGSize? = nil, image: UIImage) -> (CGSize, [Pi
     let processedImage = UIGraphicsImageRenderer(size: size).image { _ in
         image.draw(in: CGRect(origin: .zero, size: size))
     }
+    return processedImage
+}
 
-    guard let cgImage = processedImage.cgImage,
+func extractPixels(image: UIImage) -> [Pixel]? {
+    guard let cgImage = image.cgImage,
           let data = cgImage.dataProvider?.data, // NOTE: this is CFData, not Data
           let bytes = CFDataGetBytePtr(data)
             else {
@@ -76,7 +82,7 @@ func extractPixels(maxResolution: CGSize? = nil, image: UIImage) -> (CGSize, [Pi
             ))
         }
     }
-    return (size, pixels)
+    return pixels
 }
 
 func rgbToHsv(rgb: (r: CGFloat, g: CGFloat, b: CGFloat)) -> (h: CGFloat, s: CGFloat, v: CGFloat) {
@@ -276,7 +282,7 @@ func kmeans(
     }
 
     print("Building clusters")
-    for (index, pixel) in pixels.enumerated() {
+    for index in pixels.indices {
         let clusterIndex = assignments[index]
 
         if clusterIndex < 0 {
@@ -284,7 +290,7 @@ func kmeans(
             continue
         }
 
-        clusters[clusterIndex].pixels.append(pixel)
+        clusters[clusterIndex].pixels.append(index)
     }
 
     // filter out empty

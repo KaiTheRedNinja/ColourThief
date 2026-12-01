@@ -14,23 +14,22 @@ struct ContentView: View {
                     Task {
                         do {
                             guard let data = try await newValue?.loadTransferable(type: Data.self),
-                                  let image = UIImage(data: data)
+                                  let rawImage = UIImage(data: data)
                             else {
                                 print("No data found, or image could not be loaded")
                                 return
                             }
+                            let image = downscaleImage(maxResolution: .init(width: 500, height: 500), image: rawImage)
                             selectedImage = image
                             let start1Date = Date.now
-                            let rawResults = extractPixels(maxResolution: .init(width: 500, height: 500), image: image)
+                            let pixels = extractPixels(image: image)
                             let end1Date = Date.now
-                            print("\(rawResults?.1.count ?? -1) pixels extracted in \(end1Date.timeIntervalSince(start1Date))s")
+                            print("\(pixels?.count ?? -1) pixels extracted in \(end1Date.timeIntervalSince(start1Date))s")
 
-                            guard let (size, pixels) = rawResults else {
+                            guard let pixels else {
                                 print("Could not get pixels")
                                 return
                             }
-
-                            print("\(size) pixels")
 
                             let start2Date = Date.now
                             let labPixels = pixels.map { rgbToLab($0) }
