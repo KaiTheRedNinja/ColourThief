@@ -29,6 +29,28 @@ struct Lab {
     }
 }
 
+struct LABConversionTest: View {
+    @State var red: CGFloat = 0
+    @State var blue: CGFloat = 0
+    @State var green: CGFloat = 0
+
+    var body: some View {
+        VStack {
+            Text("Red: \(red)")
+            Slider(value: $red, in: 0...1)
+            Text("Blue: \(blue)")
+            Slider(value: $blue, in: 0...1)
+            Text("Green: \(green)")
+            Slider(value: $green, in: 0...1)
+
+            Color(red: red, green: green, blue: blue)
+            let lab = rgbToLab(.init(r: red, g: green, b: blue))
+            let rgb = labToRGB(lab)
+            Color(red: rgb.r, green: rgb.g, blue: rgb.b)
+        }
+    }
+}
+
 // we want to cluster pixels into N "buckets" of pixels
 // LAB is the colour system that, according to a cursory search, is the best for colour perception
 struct ColorCluster {

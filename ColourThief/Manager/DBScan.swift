@@ -201,7 +201,7 @@ struct DBScan: ClusteringAlgorithm {
         }
         tracker.end(name: "Assigning noise to a cluster")
 
-        // recalculate centers after assigning noise. I'm not sure if we have to do this tho?
+        // recalculate centers after assigning noise.
         calculateCenters()
 
         tracker.logAll()
