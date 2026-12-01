@@ -39,10 +39,11 @@ struct ContentView: View {
 
                             timeTracker.start()
                             let labPixels = pixels.map { rgbToLab($0) }
-                            let dbscan = DBScan(epsilon: 1.5, minPoints: 20)
-                            let (clusters, assignments) = dbscan.cluster(pixels: labPixels)
+                            let dbscan = DBScan(epsilon: 1.5, minPoints: 50)
+                            let (rawClusters, rawAssignments) = dbscan.cluster(pixels: labPixels)
+                            let (clusters, assignments) = dbscan.simplify(clusters: rawClusters, assignments: rawAssignments, maxClusters: 8)
                             self.clusters = clusters
-                            timeTracker.end(name: "\(clusters.count) clusters formed", log: true)
+                            timeTracker.end(name: "\(rawClusters.count) clusters formed, simplified to \(clusters.count)", log: true)
 
                             for cluster in clusters {
                                 print(cluster.center.l, cluster.center.a, cluster.center.b, separator: ",")

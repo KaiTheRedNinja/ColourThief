@@ -209,6 +209,67 @@ struct DBScan: ClusteringAlgorithm {
         return (clusters, assignments)
     }
 
+    func simplify(clusters: [ColorCluster], assignments: [Int], maxClusters: Int) -> (clusters: [ColorCluster], assignments: [Int]) {
+        var mutableClusters = clusters
+        var mutableAssignments = assignments
+
+        var removedClusters: Set<Int> = []
+        while clusters.count - removedClusters.count > maxClusters {
+            // determine which two clusters have the closest centers
+            var bestClusterPair = (-1, -1)
+            var bestDistance = CGFloat.infinity
+            for i in 0..<(clusters.count - 1) {
+                guard !removedClusters.contains(i) else { continue }
+                for j in (i+1)..<clusters.count {
+                    guard !removedClusters.contains(j) else { continue }
+
+                    let distance = mutableClusters[i].center.colorDistance(to: mutableClusters[j].center)
+                    if distance < bestDistance {
+                        bestDistance = distance
+                        bestClusterPair = (i, j)
+                    }
+                }
+            }
+
+            guard bestClusterPair.0 != -1 else {
+                // could not optimise further, break
+                break
+            }
+
+            let (i, j) = bestClusterPair
+
+            // unify the two, take weighted average
+            let newCenter = Lab(
+                l: (clusters[i].center.l*CGFloat(clusters[i].count) + clusters[j].center.l*CGFloat(clusters[j].count)) / (CGFloat(clusters[i].count + clusters[j].count)),
+                a: (clusters[i].center.a*CGFloat(clusters[i].count) + clusters[j].center.a*CGFloat(clusters[j].count)) / (CGFloat(clusters[i].count + clusters[j].count)),
+                b: (clusters[i].center.b*CGFloat(clusters[i].count) + clusters[j].center.b*CGFloat(clusters[j].count)) / (CGFloat(clusters[i].count + clusters[j].count))
+            )
+            // remove j, replace i
+            removedClusters.insert(j)
+            mutableClusters[i] = .init(center: newCenter, count: clusters[i].count + clusters[j].count)
+            mutableClusters[j] = .init(center: .init(l: 0, a: 0, b: 0), count: 0)
+            for (pixelIndex, assignment) in mutableAssignments.enumerated() where assignment == j {
+                mutableAssignments[pixelIndex] = i
+            }
+        }
+
+        // remove empty clusters from assignments
+        var newIndex = 0
+        for (oldIndex, cluster) in mutableClusters.enumerated() {
+            guard cluster.count != 0 else { continue }
+            // cluster has stuff, move it to the new index
+            for (pixelIndex, assignment) in mutableAssignments.enumerated() where assignment == oldIndex {
+                mutableAssignments[pixelIndex] = newIndex
+            }
+            mutableClusters[newIndex] = cluster
+            newIndex += 1
+        }
+        // remove them from the array
+        mutableClusters = mutableClusters.dropLast(mutableClusters.count - newIndex)
+
+        return (mutableClusters, mutableAssignments)
+    }
+
 
     func makeCell(forLab lab: Lab) -> LabCell {
         .init(
