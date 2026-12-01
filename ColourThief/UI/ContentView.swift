@@ -39,8 +39,8 @@ struct ContentView: View {
 
                             timeTracker.start()
                             let labPixels = pixels.map { rgbToLab($0) }
-                            let kmeans = KMeansClusteringAlgorithm(k: 5, maxIterations: 50)
-                            let (clusters, assignments) = kmeans.cluster(pixels: labPixels)
+                            let dbscan = DBScan(epsilon: 8.0, minPoints: 5)
+                            let (clusters, assignments) = dbscan.cluster(pixels: labPixels)
                             self.clusters = clusters
                             timeTracker.end(name: "\(clusters.count) clusters formed", log: true)
 

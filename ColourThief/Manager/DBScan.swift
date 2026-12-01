@@ -21,31 +21,175 @@ struct DBScan: ClusteringAlgorithm {
         let epsilonSquared = epsilon * epsilon // we use this so we dont need to do an expensive sqrt for distances
 
         // build the spacial grid
+        var grid: [LabCell: [Int]] = [:]
+
+        for (index, pixel) in pixels.enumerated() {
+            let cell = makeCell(forLab: pixel)
+            grid[cell, default: []].append(index)
+        }
 
         // find neighbouring pixels, first by using LabCell then looking at individual distances
+        func neighbours(ofIndex pixelIndex: Int) -> [Int] {
+            let pixel = pixels[pixelIndex]
+            let cell = makeCell(forLab: pixel)
+
+            var results: [Int] = []
+
+            for dl in -1...1 { for da in -1...1 { for db in -1...1 {
+                let adjacent = LabCell(
+                    l: cell.l + dl,
+                    a: cell.a + da,
+                    b: cell.b + db
+                )
+
+                guard let cellCandidates = grid[adjacent] else {
+                    // no candidates in this adjacent cell
+                    continue
+                }
+
+                // do a better index check to make sure they're no more than `epsilon` away
+                for candidateIndex in cellCandidates {
+                    let candidate = pixels[candidateIndex]
+                    let distanceSquared = candidate.colorDistance(to: pixel)
+                    if distanceSquared <= epsilonSquared { // NOTE: we use epsilon squared here bc colorDistance is not sqrt-ed
+                        // it works! Add to results
+                        results.append(candidateIndex)
+                    }
+                }
+            }}}
+
+            return results
+        }
 
         // Do the DBScan, with assignments where -2 = unvisited, -1 = noise (not near enough to any cluster), >=0 = cluster index
+        var assignments: [Int] = .init(repeating: -2, count: count)
+        var clusterCount: Int = 0
 
         // for each pixel...
-        // make sure it isnt already processed
-        // determine how many neighbours it has, short circuit early if not enough neighbours
-        // create a new cluster
-        // assign the current pixel to the cluster
-        // expand the cluster by finding the neighbours of each pixel, but EXCLUDING ones already found. We only do this for immediate neighbours.
+        for pixelIndex in 0..<count {
+            // make sure it isnt already processed
+            guard assignments[pixelIndex] == -2 else { continue }
+
+            // determine how many neighbours it has, short circuit early if not enough neighbours
+            let seedNeighbours = neighbours(ofIndex: pixelIndex)
+            guard seedNeighbours.count >= minPoints else {
+                // assign this pixel as noise
+                assignments[pixelIndex] = -1
+                continue
+            }
+
+            // create a new cluster
+            let currentClusterIndex = clusterCount
+            clusterCount += 1
+
+            // assign the current pixel to the cluster
+            assignments[pixelIndex] = currentClusterIndex
+
+            // expand the cluster by finding the neighbours of each pixel, but EXCLUDING ones already found.
+            var queue = seedNeighbours
+            var queued = Set(seedNeighbours)
+            var cursor = 0 // instead of deleting from the queue, we just move the cursor up
+
+            while cursor < queue.count {
+                let pixelIndex = queue[pixelIndex]
+                defer { cursor += 1 }
+
+                let assignment = assignments[pixelIndex]
+
+                // point must be unassigned
+                guard assignment == -2 else {
+                    if assignment == -1 {
+                        // border point, we add but then continue, since border points cannot add to the cluster
+                        assignments[pixelIndex] = currentClusterIndex
+                    }
+
+                    // already assigned, ignore
+                    continue
+                }
+
+                // assign the point, add its neighbours to queue
+                assignments[pixelIndex] = currentClusterIndex
+                let leafNeighbours = neighbours(ofIndex: pixelIndex)
+                guard leafNeighbours.count > minPoints else { continue } // point must be able to contribute
+                for leafNeighbour in leafNeighbours where queued.insert(leafNeighbour).inserted {
+                    // add to queue if not already in
+                    queue.append(leafNeighbour)
+                }
+            }
+        }
 
         // create a backup cluster if no clusters were formed (e.g. too many different colours)
+        if clusterCount == 0 {
+            print("Huh somehow we don't have any clusters????")
+            let centerOfAll = Lab(
+                l: pixels.reduce(0.0, { $0 + $1.l }) / CGFloat(count),
+                a: pixels.reduce(0.0, { $0 + $1.a }) / CGFloat(count),
+                b: pixels.reduce(0.0, { $0 + $1.b }) / CGFloat(count)
+            )
 
-        // create actual clusters, one per cluster index
+            return (
+                [ColorCluster(center: centerOfAll, count: count)],
+                Array(repeating: 0, count: count)
+            )
+        }
+
+        // create actual blank clusters, one per cluster index
+        var clusters = (0..<clusterCount).map { _ in
+            ColorCluster(center: .init(l: 0, a: 0, b: 0), count: 0)
+        }
 
         // add pixels that belong to clusters
+        var workingCenters = Array(repeating: (l: CGFloat.zero, a: CGFloat.zero, b: CGFloat.zero, num: 0), count: clusterCount)
+        for (pixelIndex, pixel) in pixels.enumerated() {
+            let clusterIndex = assignments[pixelIndex]
+            if clusterIndex >= 0 {
+                clusters[clusterIndex].count += 1
+                workingCenters[clusterIndex].l += pixel.l
+                workingCenters[clusterIndex].a += pixel.a
+                workingCenters[clusterIndex].b += pixel.b
+                workingCenters[clusterIndex].num += 1
+            }
+        }
 
         // calculate centers of clusters
+        for clusterIndex in 0..<clusterCount {
+            let workingCenter = workingCenters[clusterIndex]
+            clusters[clusterIndex].center = Lab(
+                l: workingCenter.l / CGFloat(workingCenter.num),
+                a: workingCenter.a / CGFloat(workingCenter.num),
+                b: workingCenter.b / CGFloat(workingCenter.num)
+            )
+        }
 
         // assign noise to its nearest cluster
+        for (pixelIndex, pixel) in pixels.enumerated() where assignments[pixelIndex] == -1 {
+            var bestClusterIndex = -1 // we will eventually assign one so we just use -1 as a placeholder
+            var bestDist = CGFloat.infinity
+
+            for clusterIndex in 0..<clusterCount {
+                let dist = pixel.colorDistance(to: clusters[clusterIndex].center)
+                if dist < bestDist {
+                    bestDist = dist
+                    bestClusterIndex = clusterIndex
+                }
+            }
+
+            assignments[pixelIndex] = bestClusterIndex
+            clusters[bestClusterIndex].count += 1
+        }
 
         // OPTIONAL: recalculate centers after assigning noise. I'm not sure if we have to do this tho?
 
-        return ([], [])
+        return (clusters, assignments)
+    }
+
+
+    func makeCell(forLab lab: Lab) -> LabCell {
+        .init(
+            l: Int(lab.l / epsilon),
+            a: Int(lab.a / epsilon),
+            b: Int(lab.b / epsilon)
+        )
     }
 
     // a "cell" is a group of similar pixels, for optimisation reasons
