@@ -17,6 +17,7 @@ struct ContentView: View {
             PhotosPicker("Select a picture", selection: $pickerItem, matching: .images)
                 .onChange(of: pickerItem) { _, newValue in
                     Task {
+                        var timeTracker = TimeTracker()
                         do {
                             guard let data = try await newValue?.loadTransferable(type: Data.self),
                                   let rawImage = UIImage(data: data)
@@ -26,29 +27,28 @@ struct ContentView: View {
                             }
                             let image = downscaleImage(maxResolution: .init(width: 500, height: 500), image: rawImage)
                             selectedImage = image
-                            let start1Date = Date.now
+
+                            timeTracker.start()
                             let pixels = extractPixels(image: image)
-                            let end1Date = Date.now
-                            print("\(pixels?.count ?? -1) pixels extracted in \(end1Date.timeIntervalSince(start1Date))s")
+                            timeTracker.end(name: "\(pixels?.count ?? -1) pixels extracted", log: true)
 
                             guard let pixels else {
                                 print("Could not get pixels")
                                 return
                             }
 
-                            let start2Date = Date.now
+                            timeTracker.start()
                             let labPixels = pixels.map { rgbToLab($0) }
                             let (clusters, assignments) = kmeans(pixels: labPixels, k: 5)
-                            let end2Date = Date.now
-                            print("\(clusters.count) clusters formed in \(end2Date.timeIntervalSince(start2Date))s")
                             self.clusters = clusters
+                            timeTracker.end(name: "\(clusters.count) clusters formed", log: true)
 
                             for cluster in clusters {
                                 print(cluster.center.l, cluster.center.a, cluster.center.b, separator: ",")
                             }
 
                             // create image masks of each cluster
-                            let start3Date = Date.now
+                            timeTracker.start()
                             images = []
                             for index in clusters.indices {
                                 guard let clusterImage = maskImage(image, mask: assignments.map { $0 == index }) else {
@@ -57,8 +57,7 @@ struct ContentView: View {
                                 }
                                 images.append(clusterImage)
                             }
-                            let end3Date = Date.now
-                            print("\(images.count) image masks created in \(end3Date.timeIntervalSince(start3Date))s")
+                            timeTracker.end(name: "\(images.count) image masks created", log: true)
                         } catch {
                             print("Could not load transferrable")
                         }
