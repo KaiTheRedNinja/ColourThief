@@ -35,56 +35,6 @@ struct ColorCluster {
     var pixels: [Int] // the index of the pixels
 }
 
-func downscaleImage(maxResolution: CGSize, image: UIImage) -> UIImage {
-    let factor = min(
-        maxResolution.width / image.size.width,
-        maxResolution.height / image.size.height,
-        1
-    )
-    let size = CGSize(
-        width: image.size.width * factor,
-        height: image.size.height * factor
-    )
-    // downscale the image
-    let processedImage = UIGraphicsImageRenderer(size: size).image { _ in
-        image.draw(in: CGRect(origin: .zero, size: size))
-    }
-    return processedImage
-}
-
-func extractPixels(image: UIImage) -> [Pixel]? {
-    guard let cgImage = image.cgImage,
-          let data = cgImage.dataProvider?.data, // NOTE: this is CFData, not Data
-          let bytes = CFDataGetBytePtr(data)
-            else {
-        print("Could not get CG image or data or bytes from image")
-        return nil
-    }
-    guard cgImage.colorSpace?.model == .rgb else {
-        print("Image is not in RGB")
-        return nil
-    }
-
-    var pixels: [Pixel] = []
-    pixels.reserveCapacity(cgImage.height * cgImage.width)
-
-    let bytesPerPixel = cgImage.bitsPerPixel / cgImage.bitsPerComponent
-    for y in 0 ..< cgImage.height {
-        for x in 0 ..< cgImage.width {
-            let offset = (y * cgImage.bytesPerRow) + (x * bytesPerPixel)
-            let components = (r: bytes[offset + 2], g: bytes[offset + 1], b: bytes[offset]) // BGR order
-
-            // convert the RGB values from 0...255 to 0...1
-            pixels.append(.init(
-                r: CGFloat(components.r) / 255,
-                g: CGFloat(components.g) / 255,
-                b: CGFloat(components.b) / 255
-            ))
-        }
-    }
-    return pixels
-}
-
 func rgbToHsv(rgb: (r: CGFloat, g: CGFloat, b: CGFloat)) -> (h: CGFloat, s: CGFloat, v: CGFloat) {
     // from https://gist.github.com/shaps80/e955bd97088e10c40b89c483f7e5b526
     let r = rgb.r
@@ -205,10 +155,10 @@ func kmeans(
     pixels: [Lab],
     k: Int, // ideal number of clusters
     maxIterations: Int = 50 // max number of iterations
-) -> [ColorCluster] {
+) -> (clusters: [ColorCluster], assignments: [Int]) {
     guard !pixels.isEmpty, k > 0 else {
         print("Pixels must be nonempty and k nonzero")
-        return []
+        return ([], [])
     }
 
     // if k is larger than the number of pixels, we reduce it
@@ -294,5 +244,5 @@ func kmeans(
     }
 
     // filter out empty
-    return clusters.filter { !$0.pixels.isEmpty }
+    return (clusters.filter { !$0.pixels.isEmpty }, assignments)
 }
