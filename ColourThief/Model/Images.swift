@@ -9,20 +9,46 @@ import SwiftUI
 import CoreGraphics
 
 func downscaleImage(maxResolution: CGSize, image: UIImage) -> UIImage {
+    guard let cgImage = image.cgImage else {
+        print("Could not get CGImage")
+        return .init()
+    }
     let factor = min(
         maxResolution.width / image.size.width,
         maxResolution.height / image.size.height,
         1
     )
     let size = CGSize(
-        width: image.size.width * factor,
-        height: image.size.height * factor
+        width: Int(image.size.width * factor),
+        height: Int(image.size.height * factor)
     )
     // downscale the image
-    let processedImage = UIGraphicsImageRenderer(size: size).image { _ in
-        image.draw(in: CGRect(origin: .zero, size: size))
+    let bytesPerPixel = 4
+    let bytesPerRow = bytesPerPixel * Int(size.width)
+    var bytes = [UInt8](
+        repeating: 0,
+        count: Int(size.height) * bytesPerRow
+    )
+    let context = CGContext(
+        data: &bytes,
+        width: Int(size.width),
+        height: Int(size.height),
+        bitsPerComponent: 8,
+        bytesPerRow: bytesPerRow,
+        space: CGColorSpace(name: CGColorSpace.sRGB),
+        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
+    )
+    guard let context else {
+        print("Could not create graphics context")
+        return .init()
     }
-    return processedImage
+    context.draw(cgImage, in: .init(origin: .zero, size: size))
+    guard let output = context.makeImage() else {
+        print("Could not create image")
+        return .init()
+    }
+
+    return UIImage(cgImage: output, scale: 1, orientation: image.imageOrientation)
 }
 
 func extractPixels(image: UIImage) -> (CGSize, [Pixel])? {
@@ -45,7 +71,7 @@ func extractPixels(image: UIImage) -> (CGSize, [Pixel])? {
     for y in 0 ..< cgImage.height {
         for x in 0 ..< cgImage.width {
             let offset = (y * cgImage.bytesPerRow) + (x * bytesPerPixel)
-            let components = (r: bytes[offset + 2], g: bytes[offset + 1], b: bytes[offset]) // BGR order
+            let components = (r: bytes[offset + 0], g: bytes[offset + 1], b: bytes[offset + 2]) // BGR order
 
             // convert the RGB values from 0...255 to 0...1
             pixels.append(.init(

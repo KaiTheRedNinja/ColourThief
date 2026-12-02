@@ -33,7 +33,8 @@ struct PhotoClusterView: View {
                                 print("No data found, or image could not be loaded")
                                 return
                             }
-                            let image = downscaleImage(maxResolution: .init(width: 50, height: 50), image: rawImage)
+                            let maxSize = CGSize(width: 150, height: 150)
+                            let image = downscaleImage(maxResolution: maxSize, image: rawImage)
                             selectedImage = image
 
                             timeTracker.start()
@@ -52,7 +53,7 @@ struct PhotoClusterView: View {
 
                             timeTracker.start()
                             let labPixels = pixels.map { rgbToLab($0) }
-                            let dbscan = DBScan(epsilon: 1.5, minPoints: 50)
+                            let dbscan = DBScan(epsilon: 1.5, minPoints: Int(maxSize.width * maxSize.height * 0.005)) // at least 0.5% of the image in the neighbourhood
                             let (rawClusters, rawAssignments) = dbscan.cluster(pixels: labPixels)
                             let (clusters, assignments) = dbscan.simplify(clusters: rawClusters, assignments: rawAssignments, maxClusters: 8)
                             self.clusters = clusters
