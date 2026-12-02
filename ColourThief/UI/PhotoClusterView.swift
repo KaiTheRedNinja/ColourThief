@@ -53,7 +53,10 @@ struct PhotoClusterView: View {
 
                             timeTracker.start()
                             let labPixels = pixels.map { rgbToLab($0) }
-                            let dbscan = DBScan(epsilon: 2.0, minPoints: Int(maxSize.width * maxSize.height * 0.002)) // at least 0.2% of the image in the neighbourhood
+                            let dbscan = DBScan(
+                                epsilon: 2.0,
+                                minPoints: Int(maxSize.width * maxSize.height * 0.002), // at least 0.2% of the image in the neighbourhood
+                            )
                             let (rawClusters, rawAssignments) = dbscan.cluster(pixels: labPixels)
                             let (clusters, assignments) = dbscan.simplify(clusters: rawClusters, assignments: rawAssignments, maxClusters: 8)
                             self.clusters = clusters

@@ -9,7 +9,9 @@ import Foundation
 
 struct DBScan: ClusteringAlgorithm {
     var epsilon: CGFloat = 8.0 // idk a random value?
-    var minPoints: Int = 5 // minimum number of pixels in a cluster
+    var minPoints: Int = 5 // minimum number of pixels in the immediate neighbourhood
+
+    var groupNoise: Bool = true // if noise should be grouped. If set to false, noise is not assigned a cluster.
 
     func cluster(pixels: [Lab]) -> (clusters: [ColorCluster], assignments: [Int]) {
         guard !pixels.isEmpty, epsilon > 0, minPoints > 0 else {
@@ -183,33 +185,39 @@ struct DBScan: ClusteringAlgorithm {
         tracker.end(name: "Creating clusters and centers")
 
         // assign noise to its nearest cluster
-        tracker.start()
-        for (pixelIndex, pixel) in pixels.enumerated() where assignments[pixelIndex] == -1 {
-            var bestClusterIndex = -1 // we will eventually assign one so we just use -1 as a placeholder
-            var bestDist = CGFloat.infinity
+        if groupNoise {
+            tracker.start()
+            for (pixelIndex, pixel) in pixels.enumerated() where assignments[pixelIndex] == -1 {
+                var bestClusterIndex = -1 // we will eventually assign one so we just use -1 as a placeholder
+                var bestDist = CGFloat.infinity
 
-            for clusterIndex in 0..<clusterCount {
-                let dist = pixel.colorDistance(to: clusters[clusterIndex].center)
-                if dist < bestDist {
-                    bestDist = dist
-                    bestClusterIndex = clusterIndex
+                for clusterIndex in 0..<clusterCount {
+                    let dist = pixel.colorDistance(to: clusters[clusterIndex].center)
+                    if dist < bestDist {
+                        bestDist = dist
+                        bestClusterIndex = clusterIndex
+                    }
                 }
+
+                assignments[pixelIndex] = bestClusterIndex
+                clusters[bestClusterIndex].count += 1
             }
+            tracker.end(name: "Assigning noise to a cluster")
 
-            assignments[pixelIndex] = bestClusterIndex
-            clusters[bestClusterIndex].count += 1
+            // recalculate centers after assigning noise.
+            calculateCenters()
         }
-        tracker.end(name: "Assigning noise to a cluster")
-
-        // recalculate centers after assigning noise.
-        calculateCenters()
 
         tracker.logAll()
 
         return (clusters, assignments)
     }
 
-    func simplify(clusters: [ColorCluster], assignments: [Int], maxClusters: Int) -> (clusters: [ColorCluster], assignments: [Int]) {
+    func simplify(
+        clusters: [ColorCluster],
+        assignments: [Int],
+        maxClusters: Int
+    ) -> (clusters: [ColorCluster], assignments: [Int]) {
         var mutableClusters = clusters
         var mutableAssignments = assignments
 
