@@ -25,7 +25,7 @@ func downscaleImage(maxResolution: CGSize, image: UIImage) -> UIImage {
     return processedImage
 }
 
-func extractPixels(image: UIImage) -> [Pixel]? {
+func extractPixels(image: UIImage) -> (CGSize, [Pixel])? {
     guard let cgImage = image.cgImage,
           let data = cgImage.dataProvider?.data, // NOTE: this is CFData, not Data
           let bytes = CFDataGetBytePtr(data)
@@ -55,7 +55,7 @@ func extractPixels(image: UIImage) -> [Pixel]? {
             ))
         }
     }
-    return pixels
+    return (CGSize(width: cgImage.width, height: cgImage.height), pixels)
 }
 
 func maskImage(_ image: UIImage, mask: [Bool]) -> UIImage? {

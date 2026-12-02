@@ -13,6 +13,8 @@ struct PhotoClusterView: View {
     @State var selectedImage: UIImage?
     @State var clusters: [ColorCluster] = []
 
+    @State var pixels: [[Pixel]] = []
+
     // images masked only for each cluster
     @State var images: [UIImage] = []
     // which images are shown and which are not
@@ -35,12 +37,17 @@ struct PhotoClusterView: View {
                             selectedImage = image
 
                             timeTracker.start()
-                            let pixels = extractPixels(image: image)
-                            timeTracker.end(name: "\(pixels?.count ?? -1) pixels extracted", log: true)
+                            let rawPixelExtraction = extractPixels(image: image)
+                            timeTracker.end(name: "\(rawPixelExtraction?.1.count ?? -1) pixels extracted", log: true)
 
-                            guard let pixels else {
+                            guard let (size, pixels) = rawPixelExtraction else {
                                 print("Could not get pixels")
                                 return
+                            }
+                            self.pixels = (0..<Int(size.height)).map { row in
+                                let startIndex = Int(size.width) * row
+                                let endIndex = Int(size.width) * (row + 1)
+                                return Array(pixels[startIndex..<endIndex])
                             }
 
                             timeTracker.start()
@@ -74,21 +81,32 @@ struct PhotoClusterView: View {
                 }
 
             ZStack {
-                if let selectedImage {
-                    Image(uiImage: selectedImage)
-                        .resizable()
-                        .scaledToFit()
-                        .grayscale(1.0)
-                        .opacity(0.2)
-                }
+//                if let selectedImage {
+//                    Image(uiImage: selectedImage)
+//                        .resizable()
+//                        .scaledToFit()
+//                        .grayscale(1.0)
+//                        .opacity(0.2)
+//                }
+//
+//                ForEach(shown.enumerated(), id: \.offset) { (index, shown) in
+//                    if shown {
+//                        Image(uiImage: images[index])
+//                            .resizable()
+//                            .scaledToFit()
+//                    }
+//                }
 
-                ForEach(shown.enumerated(), id: \.offset) { (index, shown) in
-                    if shown {
-                        Image(uiImage: images[index])
-                            .resizable()
-                            .scaledToFit()
+                VStack(spacing: 0) {
+                    ForEach(pixels.enumerated(), id: \.offset) { _, row in
+                        HStack(spacing: 0) {
+                            ForEach(row.enumerated(), id: \.offset) { _, pixel in
+                                Color(red: pixel.r, green: pixel.g, blue: pixel.b)
+                            }
+                        }
                     }
                 }
+                .frame(width: 500, height: 500)
             }
 
             VStack {
