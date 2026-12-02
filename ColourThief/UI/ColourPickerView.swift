@@ -7,6 +7,7 @@
 
 import SwiftUI
 import AVFoundation
+import Dispatch
 
 // camera capture code from https://swiftprogramming.com/camera-swiftui/
 @Observable
@@ -16,6 +17,7 @@ class CameraManager: NSObject {
 
     // 2. Output for taking photos
     private let photoOutput = AVCapturePhotoOutput()
+    private let videoOutput = AVCaptureVideoDataOutput()
 
     // 3. States for the UI
     var isCameraAuthorized = false
@@ -77,6 +79,14 @@ class CameraManager: NSObject {
             if self.session.canAddOutput(self.photoOutput) {
                 self.session.addOutput(self.photoOutput)
             }
+            if self.session.canAddOutput(self.videoOutput) {
+                self.videoOutput.alwaysDiscardsLateVideoFrames = true
+                self.videoOutput.videoSettings = [
+                    kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+                ]
+                self.videoOutput.setSampleBufferDelegate(self, queue: .init(label: "cameraQueue", qos: .background))
+                self.session.addOutput(self.videoOutput)
+            }
 
             self.session.commitConfiguration()
         }
@@ -134,13 +144,47 @@ struct CameraPreviewView: UIViewRepresentable {
 }
 
 // Delegate implementation to receive the photo
-extension CameraManager: AVCapturePhotoCaptureDelegate {
+nonisolated extension CameraManager: AVCapturePhotoCaptureDelegate, AVCaptureVideoDataOutputSampleBufferDelegate {
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
         guard let data = photo.fileDataRepresentation() else { return }
 
         DispatchQueue.main.async {
             self.capturedImage = data
         }
+    }
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        // from https://stackoverflow.com/questions/15726761/make-an-uiimage-from-a-cmsamplebuffer
+        let imageBuffer = CMSampleBufferGetImageBuffer(sampleBuffer)
+
+        // Lock the base address of the pixel buffer
+        CVPixelBufferLockBaseAddress(imageBuffer!, CVPixelBufferLockFlags.readOnly);
+
+        // Get the number of bytes per row for the pixel buffer
+        let baseAddress = CVPixelBufferGetBaseAddress(imageBuffer!);
+
+        // Get the number of bytes per row for the pixel buffer
+        let bytesPerRow = CVPixelBufferGetBytesPerRow(imageBuffer!);
+        // Get the pixel buffer width and height
+        let width = CVPixelBufferGetWidth(imageBuffer!);
+        let height = CVPixelBufferGetHeight(imageBuffer!);
+
+        // Create a device-dependent RGB color space
+        let colorSpace = CGColorSpaceCreateDeviceRGB();
+
+        // Create a bitmap graphics context with the sample buffer data
+        var bitmapInfo: UInt32 = CGBitmapInfo.byteOrder32Little.rawValue
+        bitmapInfo |= CGImageAlphaInfo.premultipliedFirst.rawValue & CGBitmapInfo.alphaInfoMask.rawValue
+        //let bitmapInfo: UInt32 = CGBitmapInfo.alphaInfoMask.rawValue
+        let context = CGContext.init(data: baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: bytesPerRow, space: colorSpace, bitmapInfo: bitmapInfo)
+        // Create a Quartz image from the pixel data in the bitmap graphics context
+        let quartzImage = context?.makeImage();
+        // Unlock the pixel buffer
+        CVPixelBufferUnlockBaseAddress(imageBuffer!, CVPixelBufferLockFlags.readOnly);
+
+        // Create an image object from the Quartz image
+        let image = UIImage.init(cgImage: quartzImage!);
+
+        print("Got image: \(image.size)")
     }
 }
 
