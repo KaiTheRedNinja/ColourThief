@@ -53,7 +53,7 @@ struct PhotoClusterView: View {
 
                             timeTracker.start()
                             let labPixels = pixels.map { rgbToLab($0) }
-                            let dbscan = DBScan(epsilon: 1.5, minPoints: Int(maxSize.width * maxSize.height * 0.005)) // at least 0.5% of the image in the neighbourhood
+                            let dbscan = DBScan(epsilon: 2.0, minPoints: Int(maxSize.width * maxSize.height * 0.002)) // at least 0.2% of the image in the neighbourhood
                             let (rawClusters, rawAssignments) = dbscan.cluster(pixels: labPixels)
                             let (clusters, assignments) = dbscan.simplify(clusters: rawClusters, assignments: rawAssignments, maxClusters: 8)
                             self.clusters = clusters
@@ -82,38 +82,38 @@ struct PhotoClusterView: View {
                 }
 
             ZStack {
-//                if let selectedImage {
-//                    Image(uiImage: selectedImage)
-//                        .resizable()
-//                        .scaledToFit()
-//                        .grayscale(1.0)
-//                        .opacity(0.2)
-//                }
-//
-//                ForEach(shown.enumerated(), id: \.offset) { (index, shown) in
-//                    if shown {
-//                        Image(uiImage: images[index])
-//                            .resizable()
-//                            .scaledToFit()
-//                    }
-//                }
+                if let selectedImage {
+                    Image(uiImage: selectedImage)
+                        .resizable()
+                        .scaledToFit()
+                        .grayscale(1.0)
+                        .opacity(0.2)
+//                        .overlay { // for debug purposes only
+//                            VStack(spacing: 0) {
+//                                ForEach(pixels.enumerated(), id: \.offset) { _, row in
+//                                    HStack(spacing: 0) {
+//                                        ForEach(row.enumerated(), id: \.offset) { _, pixel in
+//                                            Color(red: pixel.r, green: pixel.g, blue: pixel.b)
+//                                        }
+//                                    }
+//                                }
+//                            }
+//                        }
+                }
 
-                VStack(spacing: 0) {
-                    ForEach(pixels.enumerated(), id: \.offset) { _, row in
-                        HStack(spacing: 0) {
-                            ForEach(row.enumerated(), id: \.offset) { _, pixel in
-                                Color(red: pixel.r, green: pixel.g, blue: pixel.b)
-                            }
-                        }
+                ForEach(shown.enumerated(), id: \.offset) { (index, shown) in
+                    if shown {
+                        Image(uiImage: images[index])
+                            .resizable()
+                            .scaledToFit()
                     }
                 }
-                .frame(width: 500, height: 500)
             }
 
             VStack {
                 ForEach(clusters.enumerated(), id: \.offset) { (index, cluster) in
                     let rgb = labToRGB(cluster.center)
-                    Color(red: rgb.r, green: rgb.b, blue: rgb.b)
+                    Color(red: rgb.r, green: rgb.g, blue: rgb.b)
                         .grayscale(shown[index] ? 0 : 1)
                         .opacity(shown[index] ? 1 : 0.2)
                         .overlay {

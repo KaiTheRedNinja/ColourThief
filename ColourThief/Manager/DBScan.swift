@@ -121,7 +121,7 @@ struct DBScan: ClusteringAlgorithm {
                 // assign the point, add its neighbours to queue
                 assignments[queuePixelIndex] = currentClusterIndex
                 let leafNeighbours = neighbours(ofIndex: queuePixelIndex)
-                guard leafNeighbours.count > minPoints else { continue } // point must be able to contribute
+                guard leafNeighbours.count >= minPoints else { continue } // point must be able to contribute
                 for leafNeighbour in leafNeighbours where queued.insert(leafNeighbour).inserted {
                     // add to queue if not already in
                     queue.append(leafNeighbour)
@@ -239,10 +239,18 @@ struct DBScan: ClusteringAlgorithm {
             let (i, j) = bestClusterPair
 
             // unify the two, take weighted average
+            func weightedAverage(part: KeyPath<Lab, CGFloat>) -> CGFloat {
+                (
+                    mutableClusters[i].center[keyPath: part]*CGFloat(mutableClusters[i].count)
+                  + mutableClusters[j].center[keyPath: part]*CGFloat(mutableClusters[j].count)
+                ) / (
+                    CGFloat(mutableClusters[i].count + mutableClusters[j].count)
+                )
+            }
             let newCenter = Lab(
-                l: (clusters[i].center.l*CGFloat(clusters[i].count) + clusters[j].center.l*CGFloat(clusters[j].count)) / (CGFloat(clusters[i].count + clusters[j].count)),
-                a: (clusters[i].center.a*CGFloat(clusters[i].count) + clusters[j].center.a*CGFloat(clusters[j].count)) / (CGFloat(clusters[i].count + clusters[j].count)),
-                b: (clusters[i].center.b*CGFloat(clusters[i].count) + clusters[j].center.b*CGFloat(clusters[j].count)) / (CGFloat(clusters[i].count + clusters[j].count))
+                l: weightedAverage(part: \.l),
+                a: weightedAverage(part: \.a),
+                b: weightedAverage(part: \.b)
             )
             // remove j, replace i
             removedClusters.insert(j)
@@ -266,6 +274,13 @@ struct DBScan: ClusteringAlgorithm {
         }
         // remove them from the array
         mutableClusters = mutableClusters.dropLast(mutableClusters.count - newIndex)
+
+        // check colours
+        for (index, cluster) in mutableClusters.enumerated() {
+            let lab = cluster.center
+            let rgb = labToRGB(lab)
+            print("Cluster \(index): [R: \(rgb.r)  G: \(rgb.g)  B: \(rgb.b)] [L: \(lab.l)  A: \(lab.a)  B: \(lab.b)]")
+        }
 
         return (mutableClusters, mutableAssignments)
     }
