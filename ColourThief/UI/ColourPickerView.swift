@@ -39,83 +39,65 @@ struct ColourPickerView: View {
     @State private var cameraManager = CameraManager()
 
     var body: some View {
-        // Dark background for the camera
-        Color.black.ignoresSafeArea()
+        ZStack {
+            // Dark background for the camera
+            Color.black.ignoresSafeArea()
 
-        if cameraManager.isCameraAuthorized {
-            // 1. The preview layer in the background
-            CameraPreviewView(session: cameraManager.session)
-                .ignoresSafeArea()
-                .onAppear {
-                    cameraManager.startSession()
-                }
-                .onDisappear {
-                    cameraManager.stopSession()
-                }
-
-            // 2. Overlaid User Interface elements
-            VStack {
-                Spacer()
-
-                // Camera controls
-                HStack {
-                    Spacer()
-
-                    // Capture Button
-                    Button(action: {
-                        cameraManager.capturePhoto()
-                    }) {
-                        Circle()
-                            .stroke(Color.white, lineWidth: 3)
-                            .frame(width: 70, height: 70)
-                            .overlay(
-                                Circle()
-                                    .fill(cameraManager.currentCenterPixel.color)
-                                    .frame(width: 60, height: 60)
-                            )
+            if cameraManager.isCameraAuthorized {
+                // 1. The preview layer in the background
+                CameraPreviewView(session: cameraManager.session)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .ignoresSafeArea()
+                    .onAppear {
+                        cameraManager.startSession()
                     }
-                    .padding(.bottom, 30)
+                    .onDisappear {
+                        cameraManager.stopSession()
+                    }
 
-                    Spacer()
-                }
-            }
-
-            // 3. Show the captured photo if it exists
-            if let capturedImage = cameraManager.capturedImage,
-               let image = UIImage(data: capturedImage) {
-                VStack {
-                    HStack {
-                        Spacer()
-                        Image(uiImage: image)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 100, height: 150)
-                            .cornerRadius(10)
-                            .shadow(radius: 5)
-                            .padding()
-                            .onTapGesture {
-                                // Discard the photo
-                                withAnimation {
-                                    cameraManager.capturedImage = nil
+                // 3. Show the captured photo if it exists
+                if let capturedImage = cameraManager.capturedImage,
+                   let image = UIImage(data: capturedImage) {
+                    VStack {
+                        HStack {
+                            Spacer()
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 100, height: 150)
+                                .cornerRadius(10)
+                                .shadow(radius: 5)
+                                .padding()
+                                .onTapGesture {
+                                    // Discard the photo
+                                    withAnimation {
+                                        cameraManager.capturedImage = nil
+                                    }
                                 }
-                            }
+                        }
+                        Spacer()
                     }
-                    Spacer()
+                }
+            } else {
+                // Denied Permissions Screen
+                VStack(spacing: 20) {
+                    Image(systemName: "camera.slash")
+                        .font(.system(size: 50))
+                        .foregroundColor(.gray)
+                    Text("No camera access")
+                        .font(.title3)
+                        .foregroundColor(.white)
+                    Text("Please enable access in Settings.")
+                        .foregroundColor(.gray)
                 }
             }
-
-        } else {
-            // Denied Permissions Screen
-            VStack(spacing: 20) {
-                Image(systemName: "camera.slash")
-                    .font(.system(size: 50))
-                    .foregroundColor(.gray)
-                Text("No camera access")
-                    .font(.title3)
-                    .foregroundColor(.white)
-                Text("Please enable access in Settings.")
-                    .foregroundColor(.gray)
-            }
+        }
+        .overlay {
+            // The circle to show where the center of the screen is
+            Circle()
+                .stroke(Color.white, lineWidth: 12)
+                .stroke(cameraManager.currentCenterPixel.color, lineWidth: 10)
+                .frame(width: 70, height: 70)
         }
     }
 }
