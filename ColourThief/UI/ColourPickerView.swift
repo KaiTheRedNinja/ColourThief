@@ -37,6 +37,7 @@ struct CameraPreviewView: UIViewRepresentable {
 
 struct ColourPickerView: View {
     @State private var cameraManager = CameraManager()
+    var centerPixelChanged: ((Pixel) -> Void)? = nil
 
     var body: some View {
         ZStack {
@@ -98,6 +99,9 @@ struct ColourPickerView: View {
                 .stroke(Color.white, lineWidth: 12)
                 .stroke(cameraManager.currentCenterPixel.color, lineWidth: 10)
                 .frame(width: 70, height: 70)
+        }
+        .onChange(of: cameraManager.currentCenterPixel) { _, newValue in
+            centerPixelChanged?(newValue)
         }
     }
 }

@@ -7,13 +7,14 @@
 
 import SwiftUI
 import PhotosUI
+import OrderedCollections
 
 @Observable
 class GameManager {
     var photo: UIImage!
     var loadState: LoadState = .loading
 
-    private(set) var clusters: [UUID: ImageColorCluster] = [:]
+    private(set) var clusters: OrderedDictionary<UUID, ImageColorCluster> = [:]
     private(set) var target: ClusterTarget?
     var targetedCluster: ImageColorCluster? {
         if let targetId = target?.clusterId {
@@ -52,7 +53,7 @@ class GameManager {
 
         // create image masks of each cluster
         timeTracker.start()
-        var imageClusters: [UUID: ImageColorCluster] = [:]
+        var imageClusters: OrderedDictionary<UUID, ImageColorCluster> = [:]
         for (index, cluster) in clusters.enumerated() {
             guard let clusterImage = maskImage(image, mask: assignments.map { $0 == index }) else {
                 print("Uh oh, couldn't create image")
