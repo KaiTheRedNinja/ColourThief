@@ -52,8 +52,12 @@ func downscaleImage(maxResolution: CGSize, image: UIImage) -> UIImage {
 }
 
 func extractPixels(image: UIImage) -> (CGSize, [Pixel])? {
-    guard let cgImage = image.cgImage,
-          let data = cgImage.dataProvider?.data, // NOTE: this is CFData, not Data
+    guard let cgImage = image.cgImage else { return nil }
+    return extractPixels(cgImage: cgImage)
+}
+
+func extractPixels(cgImage: CGImage) -> (CGSize, [Pixel])? {
+    guard let data = cgImage.dataProvider?.data, // NOTE: this is CFData, not Data
           let bytes = CFDataGetBytePtr(data)
             else {
         print("Could not get CG image or data or bytes from image")
@@ -71,7 +75,7 @@ func extractPixels(image: UIImage) -> (CGSize, [Pixel])? {
     for y in 0 ..< cgImage.height {
         for x in 0 ..< cgImage.width {
             let offset = (y * cgImage.bytesPerRow) + (x * bytesPerPixel)
-            let components = (r: bytes[offset + 0], g: bytes[offset + 1], b: bytes[offset + 2]) // BGR order
+            let components = (r: bytes[offset + 0], g: bytes[offset + 1], b: bytes[offset + 2]) // RGB order
 
             // convert the RGB values from 0...255 to 0...1
             pixels.append(.init(

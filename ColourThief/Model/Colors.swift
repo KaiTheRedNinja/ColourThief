@@ -7,13 +7,17 @@
 
 import SwiftUI
 
-struct Pixel {
+struct Pixel: Hashable {
     let r: CGFloat
     let g: CGFloat
     let b: CGFloat
+
+    var color: Color {
+        Color(red: r, green: g, blue: b)
+    }
 }
 
-struct Lab {
+struct Lab: Hashable {
     let l: CGFloat
     let a: CGFloat
     let b: CGFloat

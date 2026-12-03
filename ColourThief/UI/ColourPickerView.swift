@@ -23,6 +23,8 @@ class CameraManager: NSObject {
     var isCameraAuthorized = false
     var capturedImage: Data?
 
+    var currentCenterPixel: Pixel = .init(r: 0, g: 0, b: 0)
+
     // Dedicated thread to avoid blocking the User Interface
     private let sessionQueue = DispatchQueue(label: "com.yourdomain.cameraQueue")
 
@@ -175,16 +177,44 @@ nonisolated extension CameraManager: AVCapturePhotoCaptureDelegate, AVCaptureVid
         var bitmapInfo: UInt32 = CGBitmapInfo.byteOrder32Little.rawValue
         bitmapInfo |= CGImageAlphaInfo.premultipliedFirst.rawValue & CGBitmapInfo.alphaInfoMask.rawValue
         //let bitmapInfo: UInt32 = CGBitmapInfo.alphaInfoMask.rawValue
-        let context = CGContext.init(data: baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: bytesPerRow, space: colorSpace, bitmapInfo: bitmapInfo)
+        let context = CGContext.init(
+            data: baseAddress,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: bytesPerRow,
+            space: colorSpace,
+            bitmapInfo: bitmapInfo
+        )
         // Create a Quartz image from the pixel data in the bitmap graphics context
         let quartzImage = context?.makeImage();
         // Unlock the pixel buffer
         CVPixelBufferUnlockBaseAddress(imageBuffer!, CVPixelBufferLockFlags.readOnly);
 
-        // Create an image object from the Quartz image
-        let image = UIImage.init(cgImage: quartzImage!);
+        // process the bytes from the image
+        guard let cgImage = quartzImage,
+              let data = cgImage.dataProvider?.data, // NOTE: this is CFData, not Data
+              let bytes = CFDataGetBytePtr(data)
+        else {
+            print("Could not get bytes")
+            return
+        }
 
-        print("Got image: \(image.size)")
+        let centerPixelY = cgImage.height / 2
+        let centerPixelX = cgImage.width / 2
+        let bytesPerPixel = cgImage.bitsPerPixel / cgImage.bitsPerComponent
+        let offset = (centerPixelY * cgImage.bytesPerRow) + (centerPixelX * bytesPerPixel)
+
+        let components = (r: bytes[offset + 2], g: bytes[offset + 1], b: bytes[offset + 0]) // BGR order
+        // convert the RGB values from 0...255 to 0...1
+        let pixel = Pixel(
+            r: CGFloat(components.r) / 255,
+            g: CGFloat(components.g) / 255,
+            b: CGFloat(components.b) / 255
+        )
+        Task { @MainActor in
+            self.currentCenterPixel = pixel
+        }
     }
 }
 
@@ -223,7 +253,7 @@ struct ColourPickerView: View {
                             .frame(width: 70, height: 70)
                             .overlay(
                                 Circle()
-                                    .fill(Color.white)
+                                    .fill(cameraManager.currentCenterPixel.color)
                                     .frame(width: 60, height: 60)
                             )
                     }
