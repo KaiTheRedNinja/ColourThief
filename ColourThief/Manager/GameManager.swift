@@ -1,0 +1,125 @@
+//
+//  GameManager.swift
+//  ColourThief
+//
+//  Created by Kai Quan Tay on 3/12/26.
+//
+
+import SwiftUI
+import PhotosUI
+
+@Observable
+class GameManager {
+    var photo: UIImage!
+    var loadState: LoadState = .loading
+
+    private(set) var clusters: [UUID: ImageColorCluster] = [:]
+    private(set) var target: ClusterTarget?
+    var targetedCluster: ImageColorCluster? {
+        if let targetId = target?.clusterId {
+            clusters[targetId]
+        } else { nil }
+    }
+    var hasWon: Bool { !clusters.values.contains(where: { !$0.obtained }) }
+
+    init() {}
+
+    func load(rawImage: UIImage) {
+        var timeTracker = TimeTracker()
+        let maxSize = CGSize(width: 150, height: 150)
+        let image = downscaleImage(maxResolution: maxSize, image: rawImage)
+        self.photo = image
+
+        timeTracker.start()
+        let rawPixelExtraction = extractPixels(image: image)
+        timeTracker.end(name: "\(rawPixelExtraction?.1.count ?? -1) pixels extracted", log: true)
+
+        guard let (_, pixels) = rawPixelExtraction else {
+            print("Could not get pixels")
+            loadState = .failed("Could not get pixels")
+            return
+        }
+
+        timeTracker.start()
+        let labPixels = pixels.map { rgbToLab($0) }
+        let dbscan = DBScan(
+            epsilon: 2.0,
+            minPoints: Int(maxSize.width * maxSize.height * 0.002), // at least 0.2% of the image in the neighbourhood
+        )
+        let (rawClusters, rawAssignments) = dbscan.cluster(pixels: labPixels)
+        let (clusters, assignments) = dbscan.simplify(clusters: rawClusters, assignments: rawAssignments, maxClusters: 8)
+        timeTracker.end(name: "\(rawClusters.count) clusters formed, simplified to \(clusters.count)", log: true)
+
+        // create image masks of each cluster
+        timeTracker.start()
+        var imageClusters: [UUID: ImageColorCluster] = [:]
+        for (index, cluster) in clusters.enumerated() {
+            guard let clusterImage = maskImage(image, mask: assignments.map { $0 == index }) else {
+                print("Uh oh, couldn't create image")
+                continue
+            }
+            let newCluster = ImageColorCluster(colorCluster: cluster, maskedImage: clusterImage, obtained: false)
+            imageClusters[newCluster.id] = newCluster
+        }
+        self.clusters = imageClusters
+        timeTracker.end(name: "\(imageClusters) image masks created", log: true)
+
+        guard !self.clusters.isEmpty else {
+            print("No clusters created")
+            loadState = .failed("No clusters created")
+            return
+        }
+
+        // assign a cluster
+        chooseNewTarget()
+
+        loadState = .loaded
+    }
+
+    func updateColorHeld(color: Pixel, dt: TimeInterval) {
+        // if color is within threshold of the target
+        guard let targetedCluster, target != nil else { return }
+        let distance = rgbToLab(color).colorDistance(to: targetedCluster.colorCluster.center)
+        if distance < 5 { // distance is low enough
+            target!.secondsHeld = min(target!.secondsTarget, target!.secondsHeld + dt)
+        } else {
+            target!.secondsHeld = max(0, target!.secondsHeld - dt)
+        }
+        if target!.percentHeld >= 1 {
+            targetAchieved()
+        }
+    }
+
+    func targetAchieved() {
+        guard let target else { return }
+        clusters[target.clusterId]?.obtained = true
+        chooseNewTarget()
+    }
+
+    func chooseNewTarget() {
+        let unobtained = self.clusters.values.filter { !$0.obtained }
+        target = .init(clusterId: unobtained.randomElement()!.id, secondsHeld: 0)
+    }
+}
+
+enum LoadState {
+    case loading
+    case loaded
+    case failed(String)
+}
+
+struct ImageColorCluster: Identifiable {
+    var id: UUID = .init()
+    var colorCluster: ColorCluster
+    var maskedImage: UIImage
+    var obtained: Bool
+}
+
+struct ClusterTarget {
+    var clusterId: UUID
+    var secondsHeld: TimeInterval
+    let secondsTarget: TimeInterval = 1.0
+    var percentHeld: CGFloat {
+        secondsHeld / secondsTarget
+    }
+}
