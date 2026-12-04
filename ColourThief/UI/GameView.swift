@@ -22,10 +22,15 @@ struct GameView: View {
 
     var body: some View {
         ZStack {
-            switch manager.loadState {
-            case .loaded: loadedView
-            case .loading: ProgressView().progressViewStyle(.circular)
-            case .failed(let string): Text("Failed: \(string)")
+            switch manager.gameState {
+            case .loading:
+                ProgressView().progressViewStyle(.circular)
+            case .playing:
+                playingView
+            case .won:
+                wonView
+            case .loadFailed(let string):
+                Text("Failed to load image: \(string)")
             }
         }
         .onAppear {
@@ -40,12 +45,13 @@ struct GameView: View {
         }
     }
 
-    var loadedView: some View {
+    var playingView: some View {
         VStack {
             ZStack {
                 Image(uiImage: manager.photo)
                     .resizable()
                     .scaledToFit()
+                    .matchedGeometryEffect(id: "photo", in: namespace)
                     .grayscale(1.0)
                     .opacity(0.2)
 
@@ -60,67 +66,108 @@ struct GameView: View {
                         Image(uiImage: cluster.maskedImage)
                             .resizable()
                             .scaledToFit()
-                            .shadow(color: .white, radius: blink ? 10.0 : 0.0)
+                            .shadow(color: .white, radius: blink ? 5.0 : 0.0)
                     }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            ColourPickerView(centerPixelChanged: { newValue in
-                let now = Date.now
-                let dt = now.timeIntervalSince(lastSnapshot)
-                lastSnapshot = now
-                centerPixel = newValue
-                manager.updateColorHeld(color: newValue, dt: min(0.1, dt))
-            })
-            .overlay {
-                if let targetedCluster = manager.targetedCluster, let target = manager.target { ZStack {
-                    let contrastingColor = targetedCluster.colorCluster.center.l > 50 ? Color.black : .white
-
-                    clusterBadge(imageCluster: targetedCluster, fillPercent: target.percentHeld)
-                        .matchedGeometryEffect(id: targetedCluster.id, in: namespace)
-
-                    // edge of the view "fills up" according to how accurate the colour is
-                    let accuracy = target.accuracyToTarget
-                    MidpointArc(center: .degrees(90), theta: .degrees(60 + 300 * accuracy)) // min 60 degrees, max 360 degrees
-                        .stroke(contrastingColor, style: .init(lineWidth: 12, lineCap: .round)) // effective ID of 82
-                        .stroke(centerPixel.color, style: .init(lineWidth: 10, lineCap: .round))
-                        .animation(.interactiveSpring, value: accuracy)
-                        .frame(width: 94, height: 94)
-
-                    // a cursor in the middle
-                    Image(systemName: "plus")
-                        .resizable()
-                        .scaledToFit()
-                        .foregroundStyle(centerPixel.color)
-                        .frame(width: 30, height: 30)
-                }}
-            }
-            .overlay(alignment: .topLeading) {
-                HStack {
-                    Spacer()
-                    ForEach(manager.clusters.values, id: \.id) { cluster in
-                        let renderedSize: CGFloat = 40
-                        let badge = clusterBadge(imageCluster: cluster, fillPercent: cluster.obtained ? 1 : 0)
-
-                        if manager.target?.clusterId != cluster.id {
-                            badge
-                                .matchedGeometryEffect(id: cluster.id, in: namespace)
-                                .scaleEffect(.init(renderedSize/70.0), anchor: .center)
-                                .frame(width: renderedSize, height: renderedSize)
-                        } else {
-                            badge
-                                .scaleEffect(.init(renderedSize/70.0), anchor: .center)
-                                .frame(width: renderedSize, height: renderedSize)
-                                .opacity(0.3)
-                        }
-
-                        Spacer()
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            colourMatchSection
         }
+    }
+
+    var wonView: some View {
+        VStack {
+            Spacer()
+
+            Image(uiImage: manager.photo)
+                .resizable()
+                .scaledToFit()
+                .matchedGeometryEffect(id: "photo", in: namespace)
+                .clipShape(RoundedRectangle(cornerRadius: 30))
+                .padding(10)
+
+            HStack {
+                Spacer()
+                ForEach(manager.clusters.values, id: \.id) { cluster in
+                    let renderedSize: CGFloat = 40
+
+                    clusterBadge(imageCluster: cluster, fillPercent: 1)
+                        .matchedGeometryEffect(id: cluster.id, in: namespace)
+                        .scaleEffect(.init(renderedSize/70.0), anchor: .center)
+                        .frame(width: renderedSize, height: renderedSize)
+
+                    Spacer()
+                }
+            }
+
+            Spacer()
+
+            Button {
+                // TODO: save and exit the UI
+            } label: {
+                Text("Save and Close")
+                    .padding(20)
+            }
+            .buttonStyle(.borderedProminent)
+        }
+    }
+
+    var colourMatchSection: some View {
+        ColourPickerView(centerPixelChanged: { newValue in
+            let now = Date.now
+            let dt = now.timeIntervalSince(lastSnapshot)
+            lastSnapshot = now
+            centerPixel = newValue
+            manager.updateColorHeld(color: newValue, dt: min(0.1, dt))
+        })
+        .overlay {
+            if let targetedCluster = manager.targetedCluster, let target = manager.target { ZStack {
+                let contrastingColor = targetedCluster.colorCluster.center.l > 50 ? Color.black : .white
+
+                clusterBadge(imageCluster: targetedCluster, fillPercent: target.percentHeld)
+                    .matchedGeometryEffect(id: targetedCluster.id, in: namespace)
+
+                // edge of the view "fills up" according to how accurate the colour is
+                let accuracy = target.accuracyToTarget
+                MidpointArc(center: .degrees(90), theta: .degrees(60 + 300 * accuracy)) // min 60 degrees, max 360 degrees
+                    .stroke(contrastingColor, style: .init(lineWidth: 12, lineCap: .round)) // effective ID of 82
+                    .stroke(centerPixel.color, style: .init(lineWidth: 10, lineCap: .round))
+                    .animation(.interactiveSpring, value: accuracy)
+                    .frame(width: 94, height: 94)
+
+                // a cursor in the middle
+                Image(systemName: "plus")
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(centerPixel.color)
+                    .frame(width: 30, height: 30)
+            }}
+        }
+        .overlay(alignment: .topLeading) {
+            HStack {
+                Spacer()
+                ForEach(manager.clusters.values, id: \.id) { cluster in
+                    let renderedSize: CGFloat = 40
+                    let badge = clusterBadge(imageCluster: cluster, fillPercent: cluster.obtained ? 1 : 0)
+
+                    if manager.target?.clusterId != cluster.id {
+                        badge
+                            .matchedGeometryEffect(id: cluster.id, in: namespace)
+                            .scaleEffect(.init(renderedSize/70.0), anchor: .center)
+                            .frame(width: renderedSize, height: renderedSize)
+                    } else {
+                        badge
+                            .scaleEffect(.init(renderedSize/70.0), anchor: .center)
+                            .frame(width: renderedSize, height: renderedSize)
+                            .opacity(0.3)
+                    }
+
+                    Spacer()
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     func clusterBadge(imageCluster: ImageColorCluster, fillPercent: CGFloat) -> some View {

@@ -12,7 +12,7 @@ import OrderedCollections
 @Observable
 class GameManager {
     var photo: UIImage!
-    var loadState: LoadState = .loading
+    var gameState: GameState = .loading
 
     private(set) var clusters: OrderedDictionary<UUID, ImageColorCluster> = [:]
     private(set) var target: ClusterTarget?
@@ -40,7 +40,7 @@ class GameManager {
 
         guard let (_, pixels) = rawPixelExtraction else {
             print("Could not get pixels")
-            loadState = .failed("Could not get pixels")
+            gameState = .loadFailed("Could not get pixels")
             return
         }
 
@@ -71,14 +71,14 @@ class GameManager {
 
         guard !self.clusters.isEmpty else {
             print("No clusters created")
-            loadState = .failed("No clusters created")
+            gameState = .loadFailed("No clusters created")
             return
         }
 
         // assign a cluster
         chooseNewTarget()
 
-        loadState = .loaded
+        gameState = .playing
     }
 
     func updateColorHeld(color: Pixel, dt: TimeInterval) {
@@ -110,17 +110,21 @@ class GameManager {
 
     func chooseNewTarget() {
         guard let unobtained = self.clusters.values.first(where: { !$0.obtained }) else {
+            // if none are yet to be obtained, the game has been won!
             target = nil
+            gameState = .won
             return
         }
         target = .init(clusterId: unobtained.id, secondsHeld: 0, accuracyToTarget: 0)
     }
 }
 
-enum LoadState {
+enum GameState {
     case loading
-    case loaded
-    case failed(String)
+    case playing
+    case won
+
+    case loadFailed(String)
 }
 
 struct ImageColorCluster: Identifiable {
