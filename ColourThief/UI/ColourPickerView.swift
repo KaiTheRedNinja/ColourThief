@@ -42,13 +42,12 @@ struct ColourPickerView: View {
     var body: some View {
         ZStack {
             // Dark background for the camera
-            Color.black.ignoresSafeArea()
+            Color.black
 
             if cameraManager.isCameraAuthorized {
                 // 1. The preview layer in the background
                 CameraPreviewView(session: cameraManager.session)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .ignoresSafeArea()
                     .onAppear {
                         cameraManager.startSession()
                     }

@@ -42,7 +42,10 @@ struct GameView: View {
     @State var manager: GameManager = .init()
     @State var centerPixel: Pixel = .init(r: 0, g: 0, b: 0)
     @State var lastSnapshot: Date = .now
+
+    // animations
     @State var blink: Bool = false
+    @State var wave: CGFloat = 0
 
     var body: some View {
         ZStack {
@@ -57,6 +60,9 @@ struct GameView: View {
 
             withAnimation(.easeInOut.repeatForever(autoreverses: true)) {
                 blink = true
+            }
+            withAnimation(.linear(duration: 3).repeatForever(autoreverses: false)) {
+                wave = 1
             }
         }
     }
@@ -108,8 +114,8 @@ struct GameView: View {
                     // edge of the view "fills up" according to how accurate the colour is
                     let accuracy = target.accuracyToTarget
                     MidpointArc(center: .degrees(90), theta: .degrees(60 + 300 * accuracy)) // min 60 degrees, max 360 degrees
-                        .stroke(contrastingColor, lineWidth: 12) // effective ID of 82
-                        .stroke(centerPixel.color, lineWidth: 10)
+                        .stroke(contrastingColor, style: .init(lineWidth: 12, lineCap: .round)) // effective ID of 82
+                        .stroke(centerPixel.color, style: .init(lineWidth: 10, lineCap: .round))
                         .animation(.interactiveSpring, value: accuracy)
                         .frame(width: 94, height: 94)
 
@@ -121,7 +127,7 @@ struct GameView: View {
                         .frame(width: 30, height: 30)
 
                     // center "fills up" according to how done the progress is
-                    WaveShape(wavelength: 10, amplitude: 5, offset: 0, fillPercent: target.percentHeld)
+                    WaveShape(wavelength: 10, amplitude: 3, offset: wave * 10, fillPercent: target.percentHeld)
                         .fill(refColor)
                         .stroke(contrastingColor, lineWidth: 1)
                         .animation(.interactiveSpring, value: target.percentHeld)
@@ -142,6 +148,10 @@ struct MidpointArc: Shape {
     var theta: Angle
 
     func path(in rect: CGRect) -> Path {
+        if theta >= .degrees(360) {
+            return Circle().path(in: rect)
+        }
+
         var path = Path()
         let radius = min(rect.width, rect.height)/2
         let centerPoint = CGPoint(x: rect.midX, y: rect.midY)
@@ -151,6 +161,7 @@ struct MidpointArc: Shape {
     }
 }
 
+@Animatable
 struct WaveShape: Shape {
     var wavelength: CGFloat
     var amplitude: CGFloat
@@ -159,7 +170,8 @@ struct WaveShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        let centerLine = rect.maxY - fillPercent * rect.height
+        // exclude the amplitude from the centerline
+        let centerLine = rect.maxY + amplitude - fillPercent * (rect.height + amplitude * 2)
         // move to bottom left corner
         path.move(to: .init(x: rect.minX, y: rect.maxY))
 
