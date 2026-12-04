@@ -65,6 +65,7 @@ class GameManager {
             let newCluster = ImageColorCluster(colorCluster: cluster, maskedImage: clusterImage, obtained: false)
             imageClusters[newCluster.id] = newCluster
         }
+        imageClusters.shuffle()
         self.clusters = imageClusters
         timeTracker.end(name: "\(imageClusters) image masks created", log: true)
 
@@ -102,16 +103,17 @@ class GameManager {
     func targetAchieved() {
         guard let target else { return }
         clusters[target.clusterId]?.obtained = true
-        chooseNewTarget()
+        withAnimation {
+            chooseNewTarget()
+        }
     }
 
     func chooseNewTarget() {
-        let unobtained = self.clusters.values.filter { !$0.obtained }
-        guard !unobtained.isEmpty else {
+        guard let unobtained = self.clusters.values.first(where: { !$0.obtained }) else {
             target = nil
             return
         }
-        target = .init(clusterId: unobtained.randomElement()!.id, secondsHeld: 0, accuracyToTarget: 0)
+        target = .init(clusterId: unobtained.id, secondsHeld: 0, accuracyToTarget: 0)
     }
 }
 

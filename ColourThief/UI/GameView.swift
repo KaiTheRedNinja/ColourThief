@@ -16,6 +16,7 @@ struct GameView: View {
     @State var lastSnapshot: Date = .now
 
     // animations
+    @Namespace var namespace
     @State var blink: Bool = false
     @State var wave: CGFloat = 0
 
@@ -76,12 +77,8 @@ struct GameView: View {
                 if let targetedCluster = manager.targetedCluster, let target = manager.target { ZStack {
                     let contrastingColor = targetedCluster.colorCluster.center.l > 50 ? Color.black : .white
 
-                    // reference colour
-                    let refColor = labToRGB(targetedCluster.colorCluster.center).color
-                    Circle()
-                        .stroke(contrastingColor, lineWidth: 12) // effective ID of 58, OD of 82
-                        .stroke(refColor, lineWidth: 10)
-                        .frame(width: 70, height: 70)
+                    clusterBadge(imageCluster: targetedCluster, fillPercent: target.percentHeld)
+                        .matchedGeometryEffect(id: targetedCluster.id, in: namespace)
 
                     // edge of the view "fills up" according to how accurate the colour is
                     let accuracy = target.accuracyToTarget
@@ -97,17 +94,53 @@ struct GameView: View {
                         .scaledToFit()
                         .foregroundStyle(centerPixel.color)
                         .frame(width: 30, height: 30)
-
-                    // center "fills up" according to how done the progress is
-                    WaveShape(wavelength: 10, amplitude: 3, offset: wave * 10, fillPercent: target.percentHeld)
-                        .fill(refColor)
-                        .stroke(contrastingColor, lineWidth: 1)
-                        .animation(.interactiveSpring, value: target.percentHeld)
-                        .clipShape(Circle())
-                        .frame(width: 70 - 12, height: 70 - 12) // OD of 58
                 }}
             }
+            .overlay(alignment: .topLeading) {
+                HStack {
+                    Spacer()
+                    ForEach(manager.clusters.values, id: \.id) { cluster in
+                        let renderedSize: CGFloat = 40
+                        let badge = clusterBadge(imageCluster: cluster, fillPercent: cluster.obtained ? 1 : 0)
+
+                        if manager.target?.clusterId != cluster.id {
+                            badge
+                                .matchedGeometryEffect(id: cluster.id, in: namespace)
+                                .scaleEffect(.init(renderedSize/70.0), anchor: .center)
+                                .frame(width: renderedSize, height: renderedSize)
+                        } else {
+                            badge
+                                .scaleEffect(.init(renderedSize/70.0), anchor: .center)
+                                .frame(width: renderedSize, height: renderedSize)
+                                .opacity(0.3)
+                        }
+
+                        Spacer()
+                    }
+                }
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    func clusterBadge(imageCluster: ImageColorCluster, fillPercent: CGFloat) -> some View {
+        ZStack {
+            let contrastingColor = imageCluster.colorCluster.center.l > 50 ? Color.black : .white
+
+            // reference colour
+            let refColor = labToRGB(imageCluster.colorCluster.center).color
+            Circle()
+                .stroke(contrastingColor, lineWidth: 12) // effective ID of 58, OD of 82
+                .stroke(refColor, lineWidth: 10)
+                .frame(width: 70, height: 70)
+
+            // center "fills up" according to how done the progress is
+            WaveShape(wavelength: 10, amplitude: 3, offset: wave * 10, fillPercent: fillPercent)
+                .fill(refColor)
+                .stroke(contrastingColor, lineWidth: 1)
+                .animation(.interactiveSpring, value: fillPercent)
+                .clipShape(Circle())
+                .frame(width: 70 - 12, height: 70 - 12) // OD of 58
         }
     }
 }
