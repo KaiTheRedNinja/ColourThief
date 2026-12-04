@@ -12,6 +12,10 @@ struct Pixel: Hashable {
     let g: CGFloat
     let b: CGFloat
 
+    var gray: CGFloat {
+        (r + g + b) / 3
+    }
+
     var color: Color {
         Color(red: r, green: g, blue: b)
     }

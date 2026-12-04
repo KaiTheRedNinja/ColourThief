@@ -23,6 +23,9 @@ class GameManager {
     }
     var hasWon: Bool { !clusters.values.contains(where: { !$0.obtained }) }
 
+    let minDistance: CGFloat = 100 // the colour distance in LAB space, below which colours are considered matching
+    let maxDistance: CGFloat = 5000 // the colour distance in LAB space, above which colours are considered completely not matching
+
     init() {}
 
     func load(rawImage: UIImage) {
@@ -81,11 +84,16 @@ class GameManager {
         // if color is within threshold of the target
         guard let targetedCluster, target != nil else { return }
         let distance = rgbToLab(color).colorDistance(to: targetedCluster.colorCluster.center)
-        if distance < 5 { // distance is low enough
+        let accuracy = 1 - (distance - minDistance) / (maxDistance - minDistance)
+        print("Current distance: \(distance) - \(accuracy * 100)%")
+
+        if accuracy >= 1 { // accuracy is high enough to consider it a success
             target!.secondsHeld = min(target!.secondsTarget, target!.secondsHeld + dt)
         } else {
-            target!.secondsHeld = max(0, target!.secondsHeld - dt)
+            target!.secondsHeld = max(0, target!.secondsHeld - dt * 5) // losing time is 5x faster than gaining
         }
+        target!.accuracyToTarget = max(0, min(accuracy, 1))
+
         if target!.percentHeld >= 1 {
             targetAchieved()
         }
@@ -99,7 +107,11 @@ class GameManager {
 
     func chooseNewTarget() {
         let unobtained = self.clusters.values.filter { !$0.obtained }
-        target = .init(clusterId: unobtained.randomElement()!.id, secondsHeld: 0)
+        guard !unobtained.isEmpty else {
+            target = nil
+            return
+        }
+        target = .init(clusterId: unobtained.randomElement()!.id, secondsHeld: 0, accuracyToTarget: 0)
     }
 }
 
@@ -118,7 +130,11 @@ struct ImageColorCluster: Identifiable {
 
 struct ClusterTarget {
     var clusterId: UUID
+    /// How many seconds the colour has been held
     var secondsHeld: TimeInterval
+    /// The accuracy of the current center pixel to the target colour. 0 is completely off, 1 means that it is at the threshold.
+    var accuracyToTarget: CGFloat
+
     let secondsTarget: TimeInterval = 1.0
     var percentHeld: CGFloat {
         secondsHeld / secondsTarget

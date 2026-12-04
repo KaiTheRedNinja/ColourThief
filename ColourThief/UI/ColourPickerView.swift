@@ -93,13 +93,6 @@ struct ColourPickerView: View {
                 }
             }
         }
-        .overlay {
-            // The circle to show where the center of the screen is
-            Circle()
-                .stroke(Color.white, lineWidth: 12)
-                .stroke(cameraManager.currentCenterPixel.color, lineWidth: 10)
-                .frame(width: 70, height: 70)
-        }
         .onChange(of: cameraManager.currentCenterPixel) { _, newValue in
             centerPixelChanged?(newValue)
         }

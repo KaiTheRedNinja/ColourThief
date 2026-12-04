@@ -75,12 +75,13 @@ struct GameView: View {
                         Image(uiImage: cluster.maskedImage)
                             .resizable()
                             .scaledToFit()
+                            .opacity(0.5)
                     } else if manager.target?.clusterId == cluster.id {
                         // TODO: shimmer animation?
                         Image(uiImage: cluster.maskedImage)
                             .resizable()
                             .scaledToFit()
-                            .saturation(blink ? 2.0 : 1.0)
+                            .shadow(color: .white, radius: blink ? 10.0 : 0.0)
                     }
                 }
             }
@@ -90,8 +91,34 @@ struct GameView: View {
                 let now = Date.now
                 let dt = now.timeIntervalSince(lastSnapshot)
                 lastSnapshot = now
+                centerPixel = newValue
                 manager.updateColorHeld(color: newValue, dt: min(0.1, dt))
             })
+            .overlay {
+                ZStack {
+                    // The circle which fills up when the colour matches
+                    if let targetedCluster = manager.targetedCluster {
+                        let contrastingColor = targetedCluster.colorCluster.center.l > 50 ? Color.black : .white
+
+                        Circle()
+                            .stroke(contrastingColor, lineWidth: 12)
+                            .stroke(labToRGB(targetedCluster.colorCluster.center).color, lineWidth: 10)
+                            .frame(width: 70 + 12*2, height: 70 + 12*2)
+
+                        // backdrop of the center pixel
+                        Circle()
+                            .stroke(contrastingColor, lineWidth: 10)
+                            .frame(width: 70, height: 70)
+                    }
+
+                    // TODO: edge of the view "fills up" according to how accurate the colour is
+                    Circle()
+                        .stroke(centerPixel.color, lineWidth: 10)
+                        .frame(width: 70, height: 70)
+
+                    // TODO: center "fills up" according to how done the progress is
+                }
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
