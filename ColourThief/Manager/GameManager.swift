@@ -23,7 +23,7 @@ class GameManager {
     }
     var hasWon: Bool { !clusters.values.contains(where: { !$0.obtained }) }
 
-    let minDistance: CGFloat = 250 // the colour distance in LAB space, below which colours are considered matching
+    let minDistance: CGFloat = 400 // the colour distance in LAB space, below which colours are considered matching
     let maxDistance: CGFloat = 5000 // the colour distance in LAB space, above which colours are considered completely not matching
 
     init() {}
@@ -90,7 +90,7 @@ class GameManager {
         if accuracy >= 1 { // accuracy is high enough to consider it a success
             target!.secondsHeld = min(target!.secondsTarget, target!.secondsHeld + dt)
         } else {
-            target!.secondsHeld = max(0, target!.secondsHeld - dt * 5) // losing time is 5x faster than gaining
+            target!.secondsHeld = max(0, target!.secondsHeld - dt) // losing time is exactly the same as gaining
         }
         target!.accuracyToTarget = max(0, min(accuracy, 1))
 

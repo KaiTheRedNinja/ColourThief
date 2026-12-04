@@ -17,7 +17,7 @@ struct PhotoPickerView: View {
         if let selectedRawImage {
             GameView(selectedRawImage: selectedRawImage)
         } else {
-            PhotosPicker("Select a picture", selection: $pickerItem, matching: .images)
+            PhotosPicker("Select a picture. Colourful ones work best!", selection: $pickerItem, matching: .images)
                 .onChange(of: pickerItem) { _, newValue in
                     Task {
                         do {
@@ -95,31 +95,39 @@ struct GameView: View {
                 manager.updateColorHeld(color: newValue, dt: min(0.1, dt))
             })
             .overlay {
-                ZStack {
-                    // The circle which fills up when the colour matches
-                    if let targetedCluster = manager.targetedCluster {
-                        let contrastingColor = targetedCluster.colorCluster.center.l > 50 ? Color.black : .white
+                if let targetedCluster = manager.targetedCluster, let target = manager.target { ZStack {
+                    let contrastingColor = targetedCluster.colorCluster.center.l > 50 ? Color.black : .white
 
-                        Circle()
-                            .stroke(contrastingColor, lineWidth: 12)
-                            .stroke(labToRGB(targetedCluster.colorCluster.center).color, lineWidth: 10)
-                            .frame(width: 70 + 12*2, height: 70 + 12*2)
-
-                        // backdrop of the center pixel
-                        Circle()
-                            .stroke(contrastingColor, lineWidth: 10)
-                            .frame(width: 70, height: 70)
-                    }
-
-                    // TODO: edge of the view "fills up" according to how accurate the colour is
-                    let accuracy = manager.target?.accuracyToTarget ?? 1
-                    MidpointArc(center: .degrees(90), theta: .degrees(60 + 300 * accuracy)) // min 60 degrees, max 360 degrees
-                        .stroke(centerPixel.color, lineWidth: 10)
-                        .animation(.interactiveSpring, value: accuracy)
+                    // reference colour
+                    let refColor = labToRGB(targetedCluster.colorCluster.center).color
+                    Circle()
+                        .stroke(contrastingColor, lineWidth: 12) // effective ID of 58, OD of 82
+                        .stroke(refColor, lineWidth: 10)
                         .frame(width: 70, height: 70)
 
-                    // TODO: center "fills up" according to how done the progress is
-                }
+                    // edge of the view "fills up" according to how accurate the colour is
+                    let accuracy = target.accuracyToTarget
+                    MidpointArc(center: .degrees(90), theta: .degrees(60 + 300 * accuracy)) // min 60 degrees, max 360 degrees
+                        .stroke(contrastingColor, lineWidth: 12) // effective ID of 82
+                        .stroke(centerPixel.color, lineWidth: 10)
+                        .animation(.interactiveSpring, value: accuracy)
+                        .frame(width: 94, height: 94)
+
+                    // a cursor in the middle
+                    Image(systemName: "plus")
+                        .resizable()
+                        .scaledToFit()
+                        .foregroundStyle(centerPixel.color)
+                        .frame(width: 30, height: 30)
+
+                    // center "fills up" according to how done the progress is
+                    WaveShape(wavelength: 10, amplitude: 5, offset: 0, fillPercent: target.percentHeld)
+                        .fill(refColor)
+                        .stroke(contrastingColor, lineWidth: 1)
+                        .animation(.interactiveSpring, value: target.percentHeld)
+                        .clipShape(Circle())
+                        .frame(width: 70 - 12, height: 70 - 12) // OD of 58
+                }}
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -139,6 +147,34 @@ struct MidpointArc: Shape {
         let centerPoint = CGPoint(x: rect.midX, y: rect.midY)
 
         path.addArc(center: centerPoint, radius: radius, startAngle: center - theta/2, endAngle: center + theta/2, clockwise: false)
+        return path
+    }
+}
+
+struct WaveShape: Shape {
+    var wavelength: CGFloat
+    var amplitude: CGFloat
+    var offset: CGFloat
+    var fillPercent: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let centerLine = rect.maxY - fillPercent * rect.height
+        // move to bottom left corner
+        path.move(to: .init(x: rect.minX, y: rect.maxY))
+
+        // add line to top left corner, make the sine wave
+        let sampleWidth = wavelength / 6
+        let sampleCount = Int((rect.width / sampleWidth).rounded(.up)) + 2
+        for sampleIndex in 0..<sampleCount {
+            let xPos = min(rect.maxX, rect.minX + CGFloat(sampleIndex) * sampleWidth)
+            let yPos = centerLine + amplitude * sin(2 * .pi * (xPos + offset) / wavelength)
+            path.addLine(to: .init(x: xPos, y: yPos))
+        }
+
+        // add line to bottom right corner
+        path.addLine(to: .init(x: rect.maxX, y: rect.maxY))
+        path.closeSubpath()
         return path
     }
 }
