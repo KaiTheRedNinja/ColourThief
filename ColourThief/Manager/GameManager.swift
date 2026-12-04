@@ -23,7 +23,7 @@ class GameManager {
     }
     var hasWon: Bool { !clusters.values.contains(where: { !$0.obtained }) }
 
-    let minDistance: CGFloat = 100 // the colour distance in LAB space, below which colours are considered matching
+    let minDistance: CGFloat = 250 // the colour distance in LAB space, below which colours are considered matching
     let maxDistance: CGFloat = 5000 // the colour distance in LAB space, above which colours are considered completely not matching
 
     init() {}

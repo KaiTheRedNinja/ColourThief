@@ -112,8 +112,10 @@ struct GameView: View {
                     }
 
                     // TODO: edge of the view "fills up" according to how accurate the colour is
-                    Circle()
+                    let accuracy = manager.target?.accuracyToTarget ?? 1
+                    MidpointArc(center: .degrees(90), theta: .degrees(60 + 300 * accuracy)) // min 60 degrees, max 360 degrees
                         .stroke(centerPixel.color, lineWidth: 10)
+                        .animation(.interactiveSpring, value: accuracy)
                         .frame(width: 70, height: 70)
 
                     // TODO: center "fills up" according to how done the progress is
@@ -121,5 +123,22 @@ struct GameView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+}
+
+@Animatable
+struct MidpointArc: Shape {
+    /// The center of the arc, ACW from the right
+    var center: Angle
+    /// The degrees that the arc swings
+    var theta: Angle
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let radius = min(rect.width, rect.height)/2
+        let centerPoint = CGPoint(x: rect.midX, y: rect.midY)
+
+        path.addArc(center: centerPoint, radius: radius, startAngle: center - theta/2, endAngle: center + theta/2, clockwise: false)
+        return path
     }
 }
