@@ -9,34 +9,6 @@ import SwiftUI
 import PhotosUI
 import OrderedCollections
 
-struct PhotoPickerView: View {
-    @State var pickerItem: PhotosPickerItem?
-    @State var selectedRawImage: UIImage?
-
-    var body: some View {
-        if let selectedRawImage {
-            GameView(selectedRawImage: selectedRawImage)
-        } else {
-            PhotosPicker("Select a picture. Colourful ones work best!", selection: $pickerItem, matching: .images)
-                .onChange(of: pickerItem) { _, newValue in
-                    Task {
-                        do {
-                            guard let data = try await newValue?.loadTransferable(type: Data.self),
-                                  let rawImage = UIImage(data: data)
-                                    else {
-                                print("No data found, or image could not be loaded")
-                                return
-                            }
-                            self.selectedRawImage = rawImage
-                        } catch {
-                            print("Could not load transferrable")
-                        }
-                    }
-                }
-        }
-    }
-}
-
 struct GameView: View {
     var selectedRawImage: UIImage
     @State var manager: GameManager = .init()
