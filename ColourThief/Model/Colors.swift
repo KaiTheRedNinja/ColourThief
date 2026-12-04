@@ -8,9 +8,9 @@
 import SwiftUI
 
 struct Pixel: Hashable {
-    let r: CGFloat
-    let g: CGFloat
-    let b: CGFloat
+    var r: CGFloat
+    var g: CGFloat
+    var b: CGFloat
 
     var gray: CGFloat {
         (r + g + b) / 3

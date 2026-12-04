@@ -174,17 +174,31 @@ nonisolated extension CameraManager: AVCapturePhotoCaptureDelegate, AVCaptureVid
             return
         }
 
+        let radius = 10 // average over a 21x21 area
+        let totalSamples = (radius*2 + 1) * (radius*2 + 1)
+
         let centerPixelY = cgImage.height / 2
         let centerPixelX = cgImage.width / 2
         let bytesPerPixel = cgImage.bitsPerPixel / cgImage.bitsPerComponent
-        let offset = (centerPixelY * cgImage.bytesPerRow) + (centerPixelX * bytesPerPixel)
 
-        let components = (r: bytes[offset + 2], g: bytes[offset + 1], b: bytes[offset + 0]) // BGR order
+        var pixelCumulative = Pixel(r: 0, g: 0, b: 0)
+        for dx in -radius...radius {
+            for dy in -radius...radius {
+                let x = centerPixelX + dx
+                let y = centerPixelY + dy
+                let offset = (y * cgImage.bytesPerRow) + (x * bytesPerPixel)
+                let components = (r: bytes[offset + 2], g: bytes[offset + 1], b: bytes[offset + 0]) // BGR order
+                pixelCumulative.r += CGFloat(components.r) / 255
+                pixelCumulative.g += CGFloat(components.g) / 255
+                pixelCumulative.b += CGFloat(components.b) / 255
+            }
+        }
+
         // convert the RGB values from 0...255 to 0...1
         let pixel = Pixel(
-            r: CGFloat(components.r) / 255,
-            g: CGFloat(components.g) / 255,
-            b: CGFloat(components.b) / 255
+            r: pixelCumulative.r / CGFloat(totalSamples),
+            g: pixelCumulative.g / CGFloat(totalSamples),
+            b: pixelCumulative.b / CGFloat(totalSamples)
         )
         Task { @MainActor in
             self.currentCenterPixel = pixel
