@@ -28,7 +28,7 @@ struct HomePageView: View {
                                 VStack {
                                     Text("Choose a photo to fill up")
                                     Spacer()
-                                    Text("Colourful ones are best!")
+                                    Text("Colourful".rainbow() + " ones are best!")
                                 }
                                 .padding(25)
                             }
@@ -60,5 +60,26 @@ struct HomePageView: View {
 
     enum Page: Hashable {
         case newPhoto(UIImage)
+    }
+}
+
+extension StringProtocol {
+    func rainbow() -> AttributedString {
+        var attr = AttributedString()
+
+        // NOTE: yellow skipped due to poor readability
+        let rainbow: [Color] = [.red, .orange, .green, .blue, .purple, .pink]
+
+        for (index, character) in self.enumerated() {
+            var attrChar = AttributedString(String(character))
+            let color = rainbow[index%rainbow.count]
+            attrChar.foregroundColor = color
+            attr += attrChar
+        }
+
+        let baseFont = (self as? AttributedString)?.font ?? .body
+        attr.font = baseFont.bold()
+
+        return attr
     }
 }
