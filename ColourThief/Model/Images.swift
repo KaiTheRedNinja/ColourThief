@@ -8,7 +8,7 @@
 import SwiftUI
 import CoreGraphics
 
-func downscaleImage(maxResolution: CGSize, image: UIImage) -> UIImage {
+func downscaleImage(maxResolution: CGSize, image: UIImage) -> CodableImage {
     guard let cgImage = image.cgImage else {
         print("Could not get CGImage")
         return .init()
@@ -48,7 +48,7 @@ func downscaleImage(maxResolution: CGSize, image: UIImage) -> UIImage {
         return .init()
     }
 
-    return UIImage(cgImage: output, scale: 1, orientation: image.imageOrientation)
+    return CodableImage(cgImage: output, scale: 1, orientation: image.imageOrientation)
 }
 
 func extractPixels(image: UIImage) -> (CGSize, [Pixel])? {

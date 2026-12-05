@@ -20,12 +20,23 @@ struct GameView: View {
     @State var blink: Bool = false
     @State var wave: CGFloat = 0
 
+    var onComplete: ((Photo) -> Void)? = nil
+
     var body: some View {
         ZStack {
             switch manager.gameState {
             case .loading:
                 VStack {
                     ProgressView().progressViewStyle(.circular)
+
+                    if let photo = manager.photo {
+                        Image(uiImage: photo.completedImage)
+                            .resizable()
+                            .scaledToFit()
+                            .matchedGeometryEffect(id: photo.id, in: namespace)
+                            .clipShape(RoundedRectangle(cornerRadius: 30))
+                            .padding(10)
+                    }
 
                     Text("Loading your photo...")
                 }
@@ -37,6 +48,7 @@ struct GameView: View {
                 Text("Failed to load image: \(string)")
             }
         }
+        .animation(.default, value: manager.gameState)
         .onAppear {
             Task {
                 await manager.load(rawImage: selectedRawImage)
@@ -54,10 +66,10 @@ struct GameView: View {
     var playingView: some View {
         VStack {
             ZStack {
-                Image(uiImage: manager.photo)
+                Image(uiImage: manager.photo.completedImage)
                     .resizable()
                     .scaledToFit()
-                    .matchedGeometryEffect(id: "photo", in: namespace)
+                    .matchedGeometryEffect(id: manager.photo.id, in: namespace)
                     .grayscale(1.0)
                     .opacity(0.2)
 
@@ -82,43 +94,6 @@ struct GameView: View {
         }
     }
 
-    var wonView: some View {
-        VStack {
-            Spacer()
-
-            Image(uiImage: manager.photo)
-                .resizable()
-                .scaledToFit()
-                .matchedGeometryEffect(id: "photo", in: namespace)
-                .clipShape(RoundedRectangle(cornerRadius: 30))
-                .padding(10)
-
-            HStack {
-                Spacer()
-                ForEach(manager.clusters.values, id: \.id) { cluster in
-                    let renderedSize: CGFloat = 40
-
-                    clusterBadge(imageCluster: cluster, fillPercent: 1)
-                        .matchedGeometryEffect(id: cluster.id, in: namespace)
-                        .scaleEffect(.init(renderedSize/70.0), anchor: .center)
-                        .frame(width: renderedSize, height: renderedSize)
-
-                    Spacer()
-                }
-            }
-
-            Spacer()
-
-            Button {
-                // TODO: save and exit the UI
-            } label: {
-                Text("Save and Close")
-                    .padding(20)
-            }
-            .buttonStyle(.borderedProminent)
-        }
-    }
-
     var colourMatchSection: some View {
         ColourPickerView(centerPixelChanged: { newValue in
             let now = Date.now
@@ -131,7 +106,7 @@ struct GameView: View {
             if let targetedCluster = manager.targetedCluster, let target = manager.target { ZStack {
                 let contrastingColor = targetedCluster.colorCluster.center.l > 50 ? Color.black : .white
 
-                clusterBadge(imageCluster: targetedCluster, fillPercent: target.percentHeld)
+                ClusterBadge(imageCluster: targetedCluster, fillPercent: target.percentHeld, wave: wave)
                     .matchedGeometryEffect(id: targetedCluster.id, in: namespace)
 
                 // edge of the view "fills up" according to how accurate the colour is
@@ -155,7 +130,7 @@ struct GameView: View {
                 Spacer()
                 ForEach(manager.clusters.values, id: \.id) { cluster in
                     let renderedSize: CGFloat = 40
-                    let badge = clusterBadge(imageCluster: cluster, fillPercent: cluster.obtained ? 1 : 0)
+                    let badge = ClusterBadge(imageCluster: cluster, fillPercent: cluster.obtained ? 1 : 0, wave: wave)
 
                     if manager.target?.clusterId != cluster.id {
                         badge
@@ -166,7 +141,7 @@ struct GameView: View {
                         badge
                             .scaleEffect(.init(renderedSize/70.0), anchor: .center)
                             .frame(width: renderedSize, height: renderedSize)
-                            .opacity(0.3)
+                            .opacity(0.001)
                     }
 
                     Spacer()
@@ -176,7 +151,50 @@ struct GameView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    func clusterBadge(imageCluster: ImageColorCluster, fillPercent: CGFloat) -> some View {
+    var wonView: some View {
+        VStack {
+            Spacer()
+
+            Image(uiImage: manager.photo.completedImage)
+                .resizable()
+                .scaledToFit()
+                .matchedGeometryEffect(id: manager.photo.id, in: namespace)
+                .clipShape(RoundedRectangle(cornerRadius: 30))
+                .padding(10)
+
+            HStack {
+                Spacer()
+                ForEach(manager.clusters.values, id: \.id) { cluster in
+                    let renderedSize: CGFloat = 40
+
+                    ClusterBadge(imageCluster: cluster, fillPercent: 1, wave: wave)
+                        .matchedGeometryEffect(id: cluster.id, in: namespace)
+                        .scaleEffect(.init(renderedSize/70.0), anchor: .center)
+                        .frame(width: renderedSize, height: renderedSize)
+
+                    Spacer()
+                }
+            }
+
+            Spacer()
+
+            Button {
+                onComplete?(manager.photo)
+            } label: {
+                Text("Save and Close")
+                    .padding(20)
+            }
+            .buttonStyle(.borderedProminent)
+        }
+    }
+}
+
+struct ClusterBadge: View {
+    var imageCluster: ImageColorCluster
+    var fillPercent: CGFloat
+    var wave: CGFloat
+
+    var body: some View {
         ZStack {
             let contrastingColor = imageCluster.colorCluster.center.l > 50 ? Color.black : .white
 

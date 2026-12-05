@@ -18,7 +18,7 @@ class PhotoStorageManager {
     private var photoCache: [Photo.ID: Photo] = [:]
 
     func loadFromFileSystem() {
-        completedPhotoIDs = (FileSystem.contentsOf(relativePath: "photos") ?? []).compactMap { UUID(uuidString: $0) }
+        completedPhotoIDs = (FileSystem.contentsOf(relativePath: "photos") ?? []).compactMap { UUID(uuidString: $0.replacingOccurrences(of: ".json", with: "")) }
     }
 
     // Create

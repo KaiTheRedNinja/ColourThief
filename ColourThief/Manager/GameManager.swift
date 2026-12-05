@@ -12,11 +12,11 @@ import OrderedCollections
 @Observable
 @MainActor
 class GameManager {
-    var photo: UIImage!
-    var gameState: GameState = .loading
-
+    private(set) var photo: Photo!
+    private(set) var gameState: GameState = .loading
     private(set) var clusters: OrderedDictionary<UUID, ImageColorCluster> = [:]
     private(set) var target: ClusterTarget?
+
     var targetedCluster: ImageColorCluster? {
         if let targetId = target?.clusterId {
             clusters[targetId]
@@ -35,8 +35,9 @@ class GameManager {
         let maxSize = CGSize(width: 150, height: 150)
         let image = downscaleImage(maxResolution: maxSize, image: rawImage)
         // update the current photo
+        let photoId = UUID()
         Task { @MainActor in
-            self.photo = image
+            self.photo = .init(id: photoId, completedImage: image, clusters: [], completionDate: .distantFuture)
         }
 
         timeTracker.start()
@@ -76,6 +77,7 @@ class GameManager {
         let finalClusters = imageClusters
         Task { @MainActor in
             self.clusters = finalClusters
+            self.photo = .init(id: photoId, completedImage: image, clusters: Array(finalClusters.values), completionDate: .now)
         }
         timeTracker.end(name: "\(imageClusters) image masks created", log: true)
 
@@ -132,7 +134,7 @@ class GameManager {
     }
 }
 
-enum GameState {
+enum GameState: Hashable {
     case loading
     case playing
     case won

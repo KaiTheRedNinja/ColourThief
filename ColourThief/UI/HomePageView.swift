@@ -19,7 +19,7 @@ struct HomePageView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 300), spacing: 10)], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 300), spacing: 20)], spacing: 20) {
                     // add new photo button
                     PhotosPicker(selection: $pickerItem, matching: .images) {
                         RoundedRectangle(cornerRadius: 30)
@@ -60,13 +60,9 @@ struct HomePageView: View {
                         }
                     }
 
-                    ForEach(storage.completedPhotoIDs, id: \.self) { id in
+                    ForEach(storage.completedPhotoIDs.reversed(), id: \.self) { id in
                         if let photo = storage.photoFor(id: id) {
-                            Image(uiImage: photo.completedImage)
-                                .resizable()
-                                .scaledToFit()
-                                .matchedGeometryEffect(id: id, in: namespace)
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                            photoView(photo: photo)
                         }
                     }
                 }
@@ -77,7 +73,10 @@ struct HomePageView: View {
             .navigationDestination(for: Page.self) { page in
                 switch page {
                 case .newPhoto(let rawImage):
-                    GameView(selectedRawImage: rawImage, namespace: namespace)
+                    GameView(selectedRawImage: rawImage, namespace: namespace) { finishedPhoto in
+                        storage.add(photo: finishedPhoto)
+                        path = []
+                    }
                 }
             }
         }
@@ -88,6 +87,35 @@ struct HomePageView: View {
 
     enum Page: Hashable {
         case newPhoto(UIImage)
+    }
+
+    func photoView(photo: Photo) -> some View {
+        VStack {
+            Image(uiImage: photo.completedImage)
+                .resizable()
+                .scaledToFit()
+                .matchedGeometryEffect(id: photo.id, in: namespace)
+                .clipShape(RoundedRectangle(cornerRadius: 20))
+                .rotationEffect(.degrees(2))
+
+            let diameter: CGFloat = 30
+            let scale = diameter / 70
+            let gridSplit = photo.clusters.evenSplit(maxCount: 5)
+
+            VStack(spacing: 10) {
+                ForEach(gridSplit.enumerated(), id: \.offset) { (_, row) in
+                    HStack(spacing: 10) {
+                        ForEach(row) { cluster in
+                            ClusterBadge(imageCluster: cluster, fillPercent: 1, wave: 0)
+                                .matchedGeometryEffect(id: cluster.id, in: namespace)
+                                .scaleEffect(.init(scale), anchor: .center)
+                                .frame(width: diameter, height: diameter)
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxHeight: 300)
     }
 }
 
@@ -109,5 +137,29 @@ extension StringProtocol {
         attr.font = baseFont.bold()
 
         return attr
+    }
+}
+
+extension Array {
+    /// Splits an array into groups no larger than maxCount, aiming to reduce the number of groups and size difference between groups.
+    func evenSplit(maxCount: Int) -> [ArraySlice<Element>] {
+        guard !isEmpty else { return [] }
+        let groupCount = self.count.div(maxCount, rounded: .up)
+        // determine the size that fits the group count
+        let bestFitSize = self.count.div(groupCount, rounded: .up)
+        // build the resultant array
+        var result: [ArraySlice<Element>] = []
+        for groupIndex in 0..<groupCount {
+            let minIndex = bestFitSize * groupIndex
+            let maxIndex = Swift.min(self.count, minIndex + bestFitSize)
+            result.append(self[minIndex..<maxIndex])
+        }
+        return result
+    }
+}
+
+extension Int {
+    func div(_ rhs: Int, rounded roundingMethod: FloatingPointRoundingRule) -> Int {
+        Int((CGFloat(self)/CGFloat(rhs)).rounded(roundingMethod))
     }
 }
