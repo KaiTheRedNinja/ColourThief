@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct Pixel: Hashable {
+struct Pixel: Hashable, Codable {
     var r: CGFloat
     var g: CGFloat
     var b: CGFloat
@@ -21,7 +21,7 @@ struct Pixel: Hashable {
     }
 }
 
-struct Lab: Hashable {
+struct Lab: Hashable, Codable {
     let l: CGFloat
     let a: CGFloat
     let b: CGFloat
@@ -61,7 +61,7 @@ struct LABConversionTest: View {
 
 // we want to cluster pixels into N "buckets" of pixels
 // LAB is the colour system that, according to a cursory search, is the best for colour perception
-struct ColorCluster {
+struct ColorCluster: Codable {
     var center: Lab
     var count: Int
 }

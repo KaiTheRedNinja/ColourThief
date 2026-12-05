@@ -88,7 +88,7 @@ func extractPixels(cgImage: CGImage) -> (CGSize, [Pixel])? {
     return (CGSize(width: cgImage.width, height: cgImage.height), pixels)
 }
 
-func maskImage(_ image: UIImage, mask: [Bool]) -> UIImage? {
+func maskImage(_ image: UIImage, mask: [Bool]) -> CodableImage? {
     guard let cgImage = image.cgImage else {
         print("This image doesn't work")
         return nil
@@ -143,5 +143,5 @@ func maskImage(_ image: UIImage, mask: [Bool]) -> UIImage? {
         return nil
     }
 
-    return UIImage(cgImage: output, scale: image.scale, orientation: image.imageOrientation)
+    return CodableImage(cgImage: output, scale: image.scale, orientation: image.imageOrientation)
 }

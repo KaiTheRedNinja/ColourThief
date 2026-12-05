@@ -127,10 +127,10 @@ enum GameState {
     case loadFailed(String)
 }
 
-struct ImageColorCluster: Identifiable {
+struct ImageColorCluster: Identifiable, Codable {
     var id: UUID = .init()
     var colorCluster: ColorCluster
-    var maskedImage: UIImage
+    var maskedImage: CodableImage
     var obtained: Bool
 }
 
