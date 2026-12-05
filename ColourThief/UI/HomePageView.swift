@@ -14,6 +14,8 @@ struct HomePageView: View {
 
     @State var pickerItem: PhotosPickerItem?
 
+    @Namespace var namespace
+
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
@@ -38,12 +40,30 @@ struct HomePageView: View {
                             }
                             .foregroundStyle(.black)
                     }
+                    .onChange(of: pickerItem) { _, newValue in
+                        guard let newValue else { return }
+
+                        Task {
+                            do {
+                                guard let data = try await newValue.loadTransferable(type: Data.self),
+                                      let rawImage = UIImage(data: data)
+                                        else {
+                                    print("No data found, or image could not be loaded")
+                                    return
+                                }
+                                self.path.append(.newPhoto(rawImage))
+                            } catch {
+                                print("Could not load transferrable")
+                            }
+                        }
+                    }
 
                     ForEach(storage.completedPhotoIDs, id: \.self) { id in
                         if let photo = storage.photoFor(id: id) {
                             Image(uiImage: photo.completedImage)
                                 .resizable()
                                 .scaledToFit()
+                                .matchedGeometryEffect(id: id, in: namespace)
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
                         }
                     }
@@ -52,6 +72,12 @@ struct HomePageView: View {
             }
             .navigationTitle("Your Stash")
             .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: Page.self) { page in
+                switch page {
+                case .newPhoto(let rawImage):
+                    GameView(selectedRawImage: rawImage, namespace: namespace)
+                }
+            }
         }
         .onAppear {
             storage.loadFromFileSystem()

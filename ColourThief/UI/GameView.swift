@@ -16,7 +16,7 @@ struct GameView: View {
     @State var lastSnapshot: Date = .now
 
     // animations
-    @Namespace var namespace
+    var namespace: Namespace.ID
     @State var blink: Bool = false
     @State var wave: CGFloat = 0
 
