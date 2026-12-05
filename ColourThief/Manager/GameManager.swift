@@ -10,6 +10,7 @@ import PhotosUI
 import OrderedCollections
 
 @Observable
+@MainActor
 class GameManager {
     var photo: UIImage!
     var gameState: GameState = .loading
@@ -28,11 +29,15 @@ class GameManager {
 
     init() {}
 
-    func load(rawImage: UIImage) {
+    @concurrent
+    func load(rawImage: UIImage) async {
         var timeTracker = TimeTracker()
         let maxSize = CGSize(width: 150, height: 150)
         let image = downscaleImage(maxResolution: maxSize, image: rawImage)
-        self.photo = image
+        // update the current photo
+        Task { @MainActor in
+            self.photo = image
+        }
 
         timeTracker.start()
         let rawPixelExtraction = extractPixels(image: image)
@@ -40,7 +45,9 @@ class GameManager {
 
         guard let (_, pixels) = rawPixelExtraction else {
             print("Could not get pixels")
-            gameState = .loadFailed("Could not get pixels")
+            Task { @MainActor in
+                gameState = .loadFailed("Could not get pixels")
+            }
             return
         }
 
@@ -66,19 +73,25 @@ class GameManager {
             imageClusters[newCluster.id] = newCluster
         }
         imageClusters.shuffle()
-        self.clusters = imageClusters
+        let finalClusters = imageClusters
+        Task { @MainActor in
+            self.clusters = finalClusters
+        }
         timeTracker.end(name: "\(imageClusters) image masks created", log: true)
 
-        guard !self.clusters.isEmpty else {
+        guard !finalClusters.isEmpty else {
             print("No clusters created")
-            gameState = .loadFailed("No clusters created")
+            Task { @MainActor in
+                gameState = .loadFailed("No clusters created")
+            }
             return
         }
 
         // assign a cluster
-        chooseNewTarget()
-
-        gameState = .playing
+        Task { @MainActor in
+            chooseNewTarget()
+            gameState = .playing
+        }
     }
 
     func updateColorHeld(color: Pixel, dt: TimeInterval) {

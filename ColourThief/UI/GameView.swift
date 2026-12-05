@@ -24,7 +24,11 @@ struct GameView: View {
         ZStack {
             switch manager.gameState {
             case .loading:
-                ProgressView().progressViewStyle(.circular)
+                VStack {
+                    ProgressView().progressViewStyle(.circular)
+
+                    Text("Loading your photo...")
+                }
             case .playing:
                 playingView
             case .won:
@@ -34,7 +38,9 @@ struct GameView: View {
             }
         }
         .onAppear {
-            manager.load(rawImage: selectedRawImage)
+            Task {
+                await manager.load(rawImage: selectedRawImage)
+            }
 
             withAnimation(.easeInOut.repeatForever(autoreverses: true)) {
                 blink = true

@@ -38,8 +38,10 @@ struct HomePageView: View {
                                 Image(systemName: "plus")
                                     .font(.largeTitle)
                             }
-                            .foregroundStyle(.black)
+                            .foregroundStyle(.primary)
+                            .multilineTextAlignment(.center)
                     }
+                    .buttonStyle(.plain)
                     .onChange(of: pickerItem) { _, newValue in
                         guard let newValue else { return }
 
