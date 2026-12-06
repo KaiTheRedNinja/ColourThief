@@ -9,11 +9,13 @@
 /* Begin PBXBuildFile section */
 		9372DA5830BDACD80098F2B4 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = 9372DA5730BDACD80098F2B4 /* README.md */; };
 		93C2329D30BEC262005CD568 /* OrderedCollections in Frameworks */ = {isa = PBXBuildFile; productRef = 93C2329C30BEC262005CD568 /* OrderedCollections */; };
+		93CAEEAE30C560CA00D5835A /* ColourThief_Icon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 93CAEEAD30C560CA00D5835A /* ColourThief_Icon.icon */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		000000000000000000000120 /* ColourThief.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ColourThief.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9372DA5730BDACD80098F2B4 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		93CAEEAD30C560CA00D5835A /* ColourThief_Icon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = ColourThief_Icon.icon; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -38,6 +40,7 @@
 			isa = PBXGroup;
 			children = (
 				9372DA5730BDACD80098F2B4 /* README.md */,
+				93CAEEAD30C560CA00D5835A /* ColourThief_Icon.icon */,
 				000000000000000000000010 /* ColourThief */,
 				000000000000000000000020 /* Products */,
 			);
@@ -116,6 +119,7 @@
 		000000000000000140000000 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
+				93CAEEAE30C560CA00D5835A /* ColourThief_Icon.icon in Resources */,
 				9372DA5830BDACD80098F2B4 /* README.md in Resources */,
 			);
 		};
@@ -265,6 +269,8 @@
 		000000000000000111000000 /* Debug configuration for PBXNativeTarget "ColourThief" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = ColourThief_Icon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = N9ANZ94TFN;
@@ -306,6 +312,8 @@
 		000000000000000112000000 /* Release configuration for PBXNativeTarget "ColourThief" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = ColourThief_Icon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = N9ANZ94TFN;

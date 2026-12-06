@@ -17,5 +17,5 @@ Steal colours to fill in your own photos!
 - [x] Compare the colour of the pixel to the one we're currently looking for
 - [x] Show a list of clusters to fill, which updates as the user fills more and more
 - [x] Lay each layer on top of the previous one as the user gains them
-- [ ] Show a gallery of completed pictures along with their colour palettes
+- [x] Show a gallery of completed pictures along with their colour palettes
 - [ ] Show a map of colours that the user has "stolen"
