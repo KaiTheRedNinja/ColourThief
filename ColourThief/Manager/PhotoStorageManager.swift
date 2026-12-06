@@ -41,6 +41,8 @@ class PhotoStorageManager {
 
     // Delete
     func delete(id: Photo.ID) {
+        completedPhotoIDs.removeAll(where: { $0 == id })
+        photoCache[id] = nil
         FileSystem.delete(relativePath: "photos/" + id.uuidString + ".json")
     }
 }

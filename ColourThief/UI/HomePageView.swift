@@ -28,7 +28,7 @@ struct HomePageView: View {
                             .aspectRatio(0.8, contentMode: .fit)
                             .overlay {
                                 VStack {
-                                    Text("Choose a photo to fill up")
+                                    Text("Choose a photo to fill")
                                     Spacer()
                                     Text("Colourful".rainbow() + " ones are best!")
                                 }
@@ -112,6 +112,24 @@ struct HomePageView: View {
                                 .frame(width: diameter, height: diameter)
                         }
                     }
+                }
+            }
+        }
+        .background {
+            Color.white.opacity(0.001)
+        }
+        .contextMenu {
+            let dateFormatter = {
+                let formatter = DateFormatter()
+                formatter.dateStyle = .medium
+                formatter.timeStyle = .short
+                return formatter
+            }()
+
+            Text("Created " + dateFormatter.string(from: photo.completionDate))
+            Button("Delete", role: .destructive) {
+                withAnimation {
+                    storage.delete(id: photo.id)
                 }
             }
         }
