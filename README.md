@@ -1,6 +1,8 @@
 # ColourThief
 Steal colours to fill in your own photos!
 
+<img width="1206" height="2622" alt="ColourThief" src="https://github.com/user-attachments/assets/d66d1507-302b-435e-a062-271d1f4b6fbf" />
+
 ## How do you play?
 Download ColourThief on the [TestFlight](https://testflight.apple.com/join/y83qXFdW)
 1. Upload a photo. The app will split it into colours that you have to collect, leaving you with just a grayscale husk of a pic....
@@ -9,6 +11,12 @@ Download ColourThief on the [TestFlight](https://testflight.apple.com/join/y83qX
 4. When you're done, your newly coloured picture is added to your stash. You can tap on them to see how they look like with certain colours removed :D
 
 TIP: When uploading a photo, choose one that is bright and colourful. The algorithm does not split dark or monocolour photos very well, much to my frustration :(
+
+## Why did I make this?
+
+I wanted to learn how UIImage works under the hood, and also tinker a bit with camera feeds. I also was at a loss for what to do for the "gather" theme, I guess gathering colours is on-theme???
+
+This was my first attempt at doing any sort of image processing myself, so the algorithms are a bit wonky/slow, but they more or less work :P
 
 ## Todo list
 - [x] Open picture in the app
