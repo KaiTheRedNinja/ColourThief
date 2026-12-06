@@ -119,11 +119,18 @@ enum FileSystem {
     }
 }
 
-struct Photo: Identifiable, Codable {
+struct Photo: Identifiable, Codable, Hashable {
     var id: UUID = .init()
     var completedImage: CodableImage
     var clusters: [ImageColorCluster]
     var completionDate: Date
+
+    var completionDateDescription: String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter.string(from: completionDate)
+    }
 
     enum Keys: String, CodingKey {
         case id

@@ -61,7 +61,7 @@ struct LABConversionTest: View {
 
 // we want to cluster pixels into N "buckets" of pixels
 // LAB is the colour system that, according to a cursory search, is the best for colour perception
-struct ColorCluster: Codable {
+struct ColorCluster: Codable, Hashable {
     var center: Lab
     var count: Int
 }

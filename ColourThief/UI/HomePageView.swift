@@ -77,6 +77,8 @@ struct HomePageView: View {
                         storage.add(photo: finishedPhoto)
                         path = []
                     }
+                case .previousPhoto(let photo):
+                    PastPhotoView(photo: photo, namespace: namespace)
                 }
             }
         }
@@ -87,6 +89,7 @@ struct HomePageView: View {
 
     enum Page: Hashable {
         case newPhoto(UIImage)
+        case previousPhoto(Photo)
     }
 
     func photoView(photo: Photo) -> some View {
@@ -94,7 +97,7 @@ struct HomePageView: View {
             Image(uiImage: photo.completedImage)
                 .resizable()
                 .scaledToFit()
-                .matchedGeometryEffect(id: photo.id, in: namespace)
+                .matchedTransitionSource(id: photo.id, in: namespace)
                 .clipShape(RoundedRectangle(cornerRadius: 20))
                 .rotationEffect(.degrees(2))
 
@@ -118,15 +121,14 @@ struct HomePageView: View {
         .background {
             Color.white.opacity(0.001)
         }
+        .onTapGesture {
+            path.append(.previousPhoto(photo))
+        }
         .contextMenu {
-            let dateFormatter = {
-                let formatter = DateFormatter()
-                formatter.dateStyle = .medium
-                formatter.timeStyle = .short
-                return formatter
-            }()
-
-            Text("Created " + dateFormatter.string(from: photo.completionDate))
+            Text("Created " + photo.completionDateDescription)
+            Button("Open") {
+                path.append(.previousPhoto(photo))
+            }
             Button("Delete", role: .destructive) {
                 withAnimation {
                     storage.delete(id: photo.id)

@@ -118,6 +118,9 @@ class GameManager {
     func targetAchieved() {
         guard let target else { return }
         clusters[target.clusterId]?.obtained = true
+        if let photoClusterIndex = photo.clusters.firstIndex(where: { $0.id == target.clusterId }) {
+            photo.clusters[photoClusterIndex].obtained = true
+        }
         withAnimation {
             chooseNewTarget()
         }
@@ -142,7 +145,7 @@ enum GameState: Hashable {
     case loadFailed(String)
 }
 
-struct ImageColorCluster: Identifiable, Codable {
+struct ImageColorCluster: Identifiable, Codable, Hashable {
     var id: UUID = .init()
     var colorCluster: ColorCluster
     var maskedImage: CodableImage
