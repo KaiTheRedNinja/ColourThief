@@ -103,7 +103,7 @@ struct HomePageView: View {
 
             let diameter: CGFloat = 30
             let scale = diameter / 70
-            let gridSplit = photo.clusters.evenSplit(maxCount: 5)
+            let gridSplit = photo.clusters.evenSplit(maxCount: 4)
 
             VStack(spacing: 10) {
                 ForEach(gridSplit.enumerated(), id: \.offset) { (_, row) in

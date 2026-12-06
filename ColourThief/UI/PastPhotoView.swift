@@ -43,6 +43,16 @@ struct PastPhotoView: View {
                         .onTapGesture {
                             cluster.obtained.toggle()
                         }
+                        .onTapGesture(count: 2) {
+                            if photo.clusters.count(where: { $0.obtained }) == 1, cluster.obtained {
+                                // turn all on
+                                photo.clusters.mapInPlace { $0.obtained = true }
+                            } else {
+                                // turn all off but this one
+                                photo.clusters.mapInPlace { $0.obtained = false }
+                                cluster.obtained = true
+                            }
+                        }
 
                     Spacer()
                 }
@@ -56,5 +66,15 @@ struct PastPhotoView: View {
             Text("Colours stolen on \(photo.completionDateDescription)")
         }
         .navigationTransition(.zoom(sourceID: photo.id, in: namespace))
+    }
+}
+
+extension Array {
+    mutating func mapInPlace(_ transform: (inout Element) -> Void) {
+        for (index, element) in self.enumerated() {
+            var elementCopy = element
+            transform(&elementCopy)
+            self[index] = elementCopy
+        }
     }
 }
