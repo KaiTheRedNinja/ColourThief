@@ -328,13 +328,8 @@ struct ClusterBadge: View {
     var body: some View {
         ZStack {
             let contrastingColor = center.l > 50 ? Color.black : .white
-
             // reference colour
             let refColor = labToRGB(center).color
-            Circle()
-                .stroke(contrastingColor, lineWidth: 12) // effective ID of 58, OD of 82
-                .stroke(refColor, lineWidth: 10)
-                .frame(width: 70, height: 70)
 
             // center "fills up" according to how done the progress is
             WaveShape(wavelength: 10, amplitude: 3, offset: wave * 10, fillPercent: fillPercent)
@@ -343,6 +338,11 @@ struct ClusterBadge: View {
                 .animation(.interactiveSpring, value: fillPercent)
                 .clipShape(Circle())
                 .frame(width: 70 - 12 + 2, height: 70 - 12 + 2) // OD of 60
+
+            Circle()
+                .stroke(contrastingColor, lineWidth: 12) // effective ID of 58, OD of 82
+                .stroke(refColor, lineWidth: 10)
+                .frame(width: 70, height: 70)
         }
     }
 }
