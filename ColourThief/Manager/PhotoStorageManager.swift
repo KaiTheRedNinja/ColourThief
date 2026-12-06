@@ -90,13 +90,19 @@ enum FileSystem {
 
     static func contentsOf(relativePath: String) -> [String]? {
         let url = urlFor(relativePath: relativePath)
-        // TODO: sort by date
-//        let contents = FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.creationDateKey])
-//        contents.
-//        return
         do {
-            let contents = try FileManager.default.contentsOfDirectory(atPath: url.path())
-            return contents
+            let contents = try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.creationDateKey])
+            let sorted = contents
+                .compactMap { (child) -> (child: URL, date: Date)? in
+                    guard let creationDate = try? child.resourceValues(forKeys: [.creationDateKey]).creationDate else { return nil }
+                    return (child: child, date: creationDate)
+                }
+                .sorted {
+                    $0.date < $1.date // earliest item first
+                }
+                .map { $0.child.lastPathComponent }
+
+            return sorted
         } catch {
             print("Could not get contents of directory at [\(url.path())]: \(error)")
             return nil
