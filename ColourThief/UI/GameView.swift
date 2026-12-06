@@ -15,6 +15,8 @@ struct GameView: View {
     @State var centerPixel: Pixel = .init(r: 0, g: 0, b: 0)
     @State var lastSnapshot: Date = .now
 
+    @AppStorage("showTutorial") var showTutorial: Bool = true
+
     // animations
     var namespace: Namespace.ID
     @State var blink: Bool = false
@@ -49,6 +51,16 @@ struct GameView: View {
             }
         }
         .animation(.default, value: manager.gameState)
+        .toolbar {
+            Button {
+                showTutorial = true
+            } label: {
+                Image(systemName: "questionmark")
+            }
+        }
+        .sheet(isPresented: $showTutorial) {
+            instructionsView
+        }
         .onAppear {
             Task {
                 await manager.load(rawImage: selectedRawImage)
@@ -187,19 +199,138 @@ struct GameView: View {
             .buttonStyle(.borderedProminent)
         }
     }
+
+    var instructionsView: some View {
+        List {
+            Section {
+                Text("How to Play")
+                    .font(.title)
+                    .listRowBackground(Color.clear)
+            }
+
+            Section {
+                let samplePixels: [Pixel] = [
+                    .init(r: 47/255, g: 136/255, b: 255/255),
+                    .init(r: 254/255, g: 230/255, b: 219/255),
+                    .init(r: 36/255, g: 78/255, b: 78/255),
+                    .init(r: 57/255, g: 32/255, b: 78/255),
+                    .init(r: 242/255, g: 230/255, b: 217/255),
+                    .init(r: 156/255, g: 74/255, b: 120/255)
+                ]
+
+                VStack(alignment: .leading) {
+                    Text("**1.** Your image will be split into several colours")
+
+                    HStack {
+                        Spacer()
+                        ForEach(samplePixels.enumerated(), id: \.offset) { (_, pixel) in
+                            let renderedSize: CGFloat = 40
+
+                            ClusterBadge(center: rgbToLab(pixel), fillPercent: 0, wave: wave)
+                                .scaleEffect(.init(renderedSize/70.0), anchor: .center)
+                                .frame(width: renderedSize, height: renderedSize)
+
+                            Spacer()
+                        }
+                    }
+                }
+                VStack(alignment: .leading) {
+                    Text("**2.** Point your camera at a similarly-coloured object to steal its colour for yourself")
+
+                    HStack(spacing: 0) {
+                        Spacer()
+
+                        let sample = rgbToLab(samplePixels[0])
+                        let renderedSize: CGFloat = 40
+
+                        ClusterBadge(center: sample, fillPercent: 0, wave: wave)
+                            .scaleEffect(.init(renderedSize/70.0), anchor: .center)
+                            .frame(width: renderedSize, height: renderedSize)
+
+                        Spacer()
+                        Image(systemName: "arrow.right")
+                        Spacer()
+
+                        ClusterBadge(center: sample, fillPercent: 0.33, wave: wave)
+                            .scaleEffect(.init(renderedSize/70.0), anchor: .center)
+                            .frame(width: renderedSize, height: renderedSize)
+
+                        Spacer()
+                        Image(systemName: "arrow.right")
+                        Spacer()
+
+                        ClusterBadge(center: sample, fillPercent: 0.66, wave: wave)
+                            .scaleEffect(.init(renderedSize/70.0), anchor: .center)
+                            .frame(width: renderedSize, height: renderedSize)
+
+                        Spacer()
+                        Image(systemName: "arrow.right")
+                        Spacer()
+
+                        ClusterBadge(center: sample, fillPercent: 1, wave: wave)
+                            .scaleEffect(.init(renderedSize/70.0), anchor: .center)
+                            .frame(width: renderedSize, height: renderedSize)
+
+                        Spacer()
+                    }
+                }
+                VStack(alignment: .leading) {
+                    Text("**3.** Steal all the colours for your photo!")
+
+                    HStack {
+                        Spacer()
+                        ForEach(samplePixels.enumerated(), id: \.offset) { (_, pixel) in
+                            let renderedSize: CGFloat = 40
+
+                            ClusterBadge(center: rgbToLab(pixel), fillPercent: 1, wave: wave)
+                                .scaleEffect(.init(renderedSize/70.0), anchor: .center)
+                                .frame(width: renderedSize, height: renderedSize)
+
+                            Spacer()
+                        }
+                    }
+                }
+            }
+
+            Section {
+                Button {
+                    showTutorial = false
+                } label: {
+                    Text("Got it!")
+                        .padding(20)
+                }
+                .buttonStyle(.borderedProminent)
+                .frame(maxWidth: .infinity)
+                .listRowBackground(Color.clear)
+            }
+        }
+    }
 }
 
+@Animatable
 struct ClusterBadge: View {
-    var imageCluster: ImageColorCluster
-    var fillPercent: CGFloat
+    @AnimatableIgnored var center: Lab
+    @AnimatableIgnored var fillPercent: CGFloat
     var wave: CGFloat
+
+    init(center: Lab, fillPercent: CGFloat, wave: CGFloat) {
+        self.center = center
+        self.fillPercent = fillPercent
+        self.wave = wave
+    }
+
+    init(imageCluster: ImageColorCluster, fillPercent: CGFloat, wave: CGFloat) {
+        self.center = imageCluster.colorCluster.center
+        self.fillPercent = fillPercent
+        self.wave = wave
+    }
 
     var body: some View {
         ZStack {
-            let contrastingColor = imageCluster.colorCluster.center.l > 50 ? Color.black : .white
+            let contrastingColor = center.l > 50 ? Color.black : .white
 
             // reference colour
-            let refColor = labToRGB(imageCluster.colorCluster.center).color
+            let refColor = labToRGB(center).color
             Circle()
                 .stroke(contrastingColor, lineWidth: 12) // effective ID of 58, OD of 82
                 .stroke(refColor, lineWidth: 10)
@@ -211,7 +342,7 @@ struct ClusterBadge: View {
                 .stroke(contrastingColor, lineWidth: 1)
                 .animation(.interactiveSpring, value: fillPercent)
                 .clipShape(Circle())
-                .frame(width: 70 - 12, height: 70 - 12) // OD of 58
+                .frame(width: 70 - 12 + 2, height: 70 - 12 + 2) // OD of 60
         }
     }
 }
